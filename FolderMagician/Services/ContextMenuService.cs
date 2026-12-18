@@ -55,18 +55,36 @@ internal static class ContextMenuService
             root.SetValue("Icon", $"\"{exe}\",0");
         }
 
-        for (int i = 0; i < IconFactory.ColorFolders.Length; i++)
+        // Submenus: Color / Design / Personal, like the modern menu
+        AddGroup(rootKey, "00_Color", "Color", exe, placeholder,
+            IconFactory.ColorFolders.Select(f => f.Name).ToArray(), IconFactory.ColorIconPath);
+        AddGroup(rootKey, "01_Design", "Design", exe, placeholder,
+            IconFactory.DesignFolders.Select(f => f.Name).ToArray(), IconFactory.DesignIconPath);
+        AddGroup(rootKey, "02_Personal", "Personal", exe, placeholder,
+            IconFactory.PersonalFolders.Select(f => f.Name).ToArray(), IconFactory.PersonalIconPath);
+
+        AddItem(rootKey, "03_Restore Default", "Restore Default", "Shell32.dll,295",
+                $"\"{exe}\" --restore-default \"{placeholder}\"");
+        AddItem(rootKey, "04_Open with YS Folder Magician", "Open with YS Folder Magician",
+                $"\"{exe}\",0", $"\"{exe}\" --select-folder \"{placeholder}\"");
+    }
+
+    private static void AddGroup(string rootKey, string subKey, string title,
+        string exe, string placeholder, string[] names, Func<int, string> iconPath)
+    {
+        string groupKey = $@"{rootKey}\shell\{subKey}";
+        using (var group = Registry.CurrentUser.CreateSubKey(groupKey))
         {
-            string name = IconFactory.ColorFolders[i].Name;
-            string icon = IconFactory.ColorIconPath(i);
-            AddItem(rootKey, $"{i:00}_{name}", name, $"\"{icon}\"",
+            group.SetValue("MUIVerb", title);
+            group.SetValue("SubCommands", "");
+            group.SetValue("Icon", $"\"{iconPath(0)}\"");
+        }
+        for (int i = 0; i < names.Length; i++)
+        {
+            string icon = iconPath(i);
+            AddItem(groupKey, $"{i:00}_{names[i]}", names[i], $"\"{icon}\"",
                     $"\"{exe}\" --change-icon \"{placeholder}\" \"{icon}\"");
         }
-
-        AddItem(rootKey, "14_Restore Default", "Restore Default", "Shell32.dll,295",
-                $"\"{exe}\" --restore-default \"{placeholder}\"");
-        AddItem(rootKey, "15_Open with YS Folder Magician", "Open with YS Folder Magician",
-                $"\"{exe}\",0", $"\"{exe}\" --select-folder \"{placeholder}\"");
     }
 
     private static void AddItem(string rootKey, string subKey, string verb, string icon, string command)

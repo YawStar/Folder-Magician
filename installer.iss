@@ -43,6 +43,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "publish\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "publish\RES ICONS\*"; DestDir: "{app}\RES ICONS"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Windows 11 modern context menu (sparse package identity)
+Source: "ShellExtension\FolderMagicianShell.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "ShellExtension\AppxManifest.xml"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "ShellExtension\Assets\*"; DestDir: "{app}\Assets"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 
 [InstallDelete]
 Type: files; Name: "{userprograms}\{#MyAppName}.lnk"
@@ -52,6 +56,9 @@ Type: files; Name: "{commonprograms}\{#MyAppName}.lnk"
 Name: "{userstartmenu}\{#MyAppName}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 Name: "{userstartmenu}\{#MyAppName}\Uninstall"; Filename: "{uninstallexe}"; IconFilename: "{sys}\shell32.dll"; IconIndex: 32
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+[UninstallRun]
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-AppxPackage YawStar.FolderMagician | Remove-AppxPackage"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveSparsePackage"
 
 [UninstallDelete]
 ; Files the app itself creates beside the exe at runtime

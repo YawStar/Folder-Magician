@@ -846,6 +846,33 @@ internal sealed class MainForm : DarkForm
         };
         explorerMenu.DropDownItems.Add(install);
         explorerMenu.DropDownItems.Add(uninstall);
+        explorerMenu.DropDownItems.Add(new ToolStripSeparator());
+        var registerShell = new ToolStripMenuItem("Register Windows 11 Menu");
+        registerShell.Click += async (_, _) =>
+        {
+            try
+            {
+                GuiBusy();
+                await Task.Run(ShellRegistrationService.Register);
+                Done("Windows 11 context menu was successfully registered.\n\nRestart Explorer if it does not appear yet.");
+            }
+            catch (Exception ex) { Warn("An error occurred while registering the Windows 11 menu\n\n" + ex.Message); }
+            finally { GuiReady(); }
+        };
+        var unregisterShell = new ToolStripMenuItem("Unregister Windows 11 Menu");
+        unregisterShell.Click += async (_, _) =>
+        {
+            try
+            {
+                GuiBusy();
+                await Task.Run(ShellRegistrationService.Unregister);
+                Done("Windows 11 context menu was successfully unregistered.");
+            }
+            catch (Exception ex) { Warn("An error occurred while unregistering the Windows 11 menu\n\n" + ex.Message); }
+            finally { GuiReady(); }
+        };
+        explorerMenu.DropDownItems.Add(registerShell);
+        explorerMenu.DropDownItems.Add(unregisterShell);
         menu.Items.Add(explorerMenu);
         menu.Items.Add(new ToolStripSeparator());
 

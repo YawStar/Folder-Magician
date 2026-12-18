@@ -1,11 +1,12 @@
 // YawStar Folder Magician - Windows 11 modern context menu
 // Native x64 IExplorerCommand COM server (loaded by Explorer).
+// Structure: YS Folder Magician > Color / Design / Personal
+//            (each a submenu) + Restore Default + Open.
 // Menu items launch the main exe with its CLI switches.
 #include <windows.h>
 #include <shobjidl.h>
 #include <shlwapi.h>
 #include <string>
-#include <vector>
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "shlwapi.lib")
@@ -40,21 +41,24 @@ static std::wstring FirstPath(IShellItemArray* items) {
     return out;
 }
 
-struct Item { const wchar_t* title; int kind; const wchar_t* color; };
-static const Item kItems[] = {
-    {L"Azure",0,L"Azure"},{L"Black",0,L"Black"},{L"Blue",0,L"Blue"},
-    {L"Brown",0,L"Brown"},{L"Gray",0,L"Gray"},{L"Green",0,L"Green"},
-    {L"Lemon",0,L"Lemon"},{L"Orange",0,L"Orange"},{L"Pink",0,L"Pink"},
-    {L"Red",0,L"Red"},{L"Violet",0,L"Violet"},{L"White",0,L"White"},
-    {L"Yellow",0,L"Yellow"},
-    {L"Restore Default",1,nullptr},
-    {L"Open with YS Folder Magician",2,nullptr},
+struct Group { const wchar_t* title; const wchar_t* folder; const wchar_t* const* names; int count; };
+static const wchar_t* kColor[] = {L"Azure",L"Black",L"Blue",L"Brown",L"Gray",L"Green",L"Lemon",L"Orange",L"Pink",L"Red",L"Violet",L"White",L"Yellow"};
+static const wchar_t* kDesign[] = {L"Sunset",L"Ember",L"Camo",L"Ocean",L"Mint",L"Silver",L"Charcoal",L"Lime",L"Midnight",L"Pearl",L"Grape",L"Gold",L"Carbon"};
+static const wchar_t* kPersonal[] = {L"Fonts",L"Recycle",L"Downloads",L"Folder",L"Documents",L"Database",L"Music",L"Pictures",L"People",L"WiFi",L"Globe",L"Settings",L"Tools",L"History",L"Close"};
+static const Group kGroups[] = {
+    {L"Color",    L"Color Folders",    kColor,    13},
+    {L"Design",   L"Design Folders",   kDesign,   13},
+    {L"Personal", L"Personal Folders", kPersonal, 15},
 };
 
+// node kinds
+enum { NODE_ROOT, NODE_GROUP, NODE_LEAF, NODE_RESTORE, NODE_OPEN };
+
 class Command : public IExplorerCommand {
-    long ref_ = 1; int index_; // -1 = root
+    long ref_ = 1; int kind_; int group_; int index_;
 public:
-    explicit Command(int i) : index_(i) { InterlockedIncrement(&g_ref); }
+    Command(int kind, int group = -1, int index = -1)
+        : kind_(kind), group_(group), index_(index) { InterlockedIncrement(&g_ref); }
     ~Command() { InterlockedDecrement(&g_ref); }
     IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
         if (riid == IID_IUnknown || riid == IID_IExplorerCommand) {
@@ -68,15 +72,22 @@ public:
         if (r == 0) delete this; return r;
     }
     IFACEMETHODIMP GetTitle(IShellItemArray*, LPWSTR* name) override {
-        const wchar_t* t = index_ < 0 ? L"YS Folder Magician" : kItems[index_].title;
+        const wchar_t* t = L"YS Folder Magician";
+        if (kind_ == NODE_GROUP) t = kGroups[group_].title;
+        else if (kind_ == NODE_LEAF) t = kGroups[group_].names[index_];
+        else if (kind_ == NODE_RESTORE) t = L"Restore Default";
+        else if (kind_ == NODE_OPEN) t = L"Open with YS Folder Magician";
         return SHStrDupW(t, name);
     }
     IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* icon) override {
         std::wstring p;
-        if (index_ >= 0 && kItems[index_].kind == 0) {
+        if (kind_ == NODE_LEAF) {
             wchar_t num[8]; swprintf_s(num, L"%02d", index_);
-            p = ExeDir() + L"\\RES ICONS\\Color Folders\\Folder_" + num + L".ico";
-        } else if (index_ >= 0 && kItems[index_].kind == 1) {
+            p = ExeDir() + L"\\RES ICONS\\" + kGroups[group_].folder +
+                L"\\Folder_" + num + L".ico";
+        } else if (kind_ == NODE_GROUP) {
+            p = ExeDir() + L"\\RES ICONS\\" + kGroups[group_].folder + L"\\Folder_00.ico";
+        } else if (kind_ == NODE_RESTORE) {
             p = L"shell32.dll,295";
         } else {
             p = ExeDir() + L"\\YawStar Folder Magician.exe,0";
@@ -93,33 +104,45 @@ public:
         *state = ECS_ENABLED; return S_OK;
     }
     IFACEMETHODIMP Invoke(IShellItemArray* items, IBindCtx*) override {
-        if (index_ < 0) return S_OK;
         std::wstring folder = FirstPath(items);
         if (folder.empty()) return S_OK;
-        const Item& it = kItems[index_];
-        if (it.kind == 0) {
-            // RES ICONS colour pack beside the exe
+        if (kind_ == NODE_LEAF) {
             wchar_t num[8]; swprintf_s(num, L"%02d", index_);
-            std::wstring icon = ExeDir() + L"\\RES ICONS\\Color Folders\\Folder_" + num + L".ico";
+            std::wstring icon = ExeDir() + L"\\RES ICONS\\" +
+                kGroups[group_].folder + L"\\Folder_" + num + L".ico";
             Run(L"--change-icon \"" + folder + L"\" \"" + icon + L"\"");
-        } else if (it.kind == 1) {
+        } else if (kind_ == NODE_RESTORE) {
             Run(L"--restore-default \"" + folder + L"\"");
-        } else {
+        } else if (kind_ == NODE_OPEN) {
             Run(L"--select-folder \"" + folder + L"\"");
         }
         return S_OK;
     }
     IFACEMETHODIMP GetFlags(EXPCMDFLAGS* flags) override {
-        *flags = index_ < 0 ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
+        *flags = (kind_ == NODE_ROOT || kind_ == NODE_GROUP)
+            ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
         return S_OK;
     }
     IFACEMETHODIMP EnumSubCommands(IEnumExplorerCommand** ppEnum) override;
 };
 
 class EnumCommands : public IEnumExplorerCommand {
-    long ref_ = 1; ULONG pos_ = 0;
+    long ref_ = 1; ULONG pos_ = 0; int parentKind_; int group_;
+    ULONG Total() const {
+        if (parentKind_ == NODE_ROOT) return 5; // 3 groups + restore + open
+        return (ULONG)kGroups[group_].count;
+    }
+    Command* Make(ULONG i) const {
+        if (parentKind_ == NODE_ROOT) {
+            if (i < 3) return new Command(NODE_GROUP, (int)i);
+            if (i == 3) return new Command(NODE_RESTORE);
+            return new Command(NODE_OPEN);
+        }
+        return new Command(NODE_LEAF, group_, (int)i);
+    }
 public:
-    EnumCommands() { InterlockedIncrement(&g_ref); }
+    EnumCommands(int parentKind, int group)
+        : parentKind_(parentKind), group_(group) { InterlockedIncrement(&g_ref); }
     ~EnumCommands() { InterlockedDecrement(&g_ref); }
     IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
         if (riid == IID_IUnknown || riid == IID_IEnumExplorerCommand) {
@@ -133,20 +156,20 @@ public:
         if (r == 0) delete this; return r;
     }
     IFACEMETHODIMP Next(ULONG celt, IExplorerCommand** cmds, ULONG* fetched) override {
-        ULONG total = (ULONG)(sizeof(kItems) / sizeof(kItems[0]));
         ULONG n = 0;
-        while (n < celt && pos_ < total) cmds[n++] = new Command((int)pos_++);
+        while (n < celt && pos_ < Total()) cmds[n++] = Make(pos_++);
         if (fetched) *fetched = n;
         return n == celt ? S_OK : S_FALSE;
     }
     IFACEMETHODIMP Skip(ULONG celt) override { pos_ += celt; return S_OK; }
     IFACEMETHODIMP Reset() override { pos_ = 0; return S_OK; }
     IFACEMETHODIMP Clone(IEnumExplorerCommand** ppEnum) override {
-        auto* e = new EnumCommands(); e->pos_ = pos_; *ppEnum = e; return S_OK;
+        auto* e = new EnumCommands(parentKind_, group_);
+        e->pos_ = pos_; *ppEnum = e; return S_OK;
     }
 };
 IFACEMETHODIMP Command::EnumSubCommands(IEnumExplorerCommand** ppEnum) {
-    *ppEnum = new EnumCommands(); return S_OK;
+    *ppEnum = new EnumCommands(kind_, group_); return S_OK;
 }
 
 class Factory : public IClassFactory {
@@ -165,7 +188,7 @@ public:
     }
     IFACEMETHODIMP CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override {
         if (outer) return CLASS_E_NOAGGREGATION;
-        Command* c = new Command(-1);
+        Command* c = new Command(NODE_ROOT);
         HRESULT hr = c->QueryInterface(riid, ppv); c->Release(); return hr;
     }
     IFACEMETHODIMP LockServer(BOOL lock) override {
