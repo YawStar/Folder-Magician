@@ -72,7 +72,15 @@ public:
         return SHStrDupW(t, name);
     }
     IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* icon) override {
-        std::wstring p = ExeDir() + L"\\YawStar Folder Magician.exe,0";
+        std::wstring p;
+        if (index_ >= 0 && kItems[index_].kind == 0) {
+            wchar_t num[8]; swprintf_s(num, L"%02d", index_);
+            p = ExeDir() + L"\\RES ICONS\\Color Folders\\Folder_" + num + L".ico";
+        } else if (index_ >= 0 && kItems[index_].kind == 1) {
+            p = L"shell32.dll,295";
+        } else {
+            p = ExeDir() + L"\\YawStar Folder Magician.exe,0";
+        }
         return SHStrDupW(p.c_str(), icon);
     }
     IFACEMETHODIMP GetToolTip(IShellItemArray*, LPWSTR* tip) override {
