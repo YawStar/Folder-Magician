@@ -28,12 +28,22 @@ function Get-VersionFrom($path, $pattern) {
 $checks = @(
     @{ File = "$root\FolderMagician\AppInfo.cs";                 Found = Get-VersionFrom "$root\FolderMagician\AppInfo.cs" 'Version = "([\d.]+)"' },
     @{ File = "$root\FolderMagician\FolderMagician.csproj"; Found = Get-VersionFrom "$root\FolderMagician\FolderMagician.csproj" '<Version>([\d.]+)</Version>' },
-    @{ File = "$root\installer.iss";                                    Found = Get-VersionFrom "$root\installer.iss" '#define MyAppVersion "([\d.]+)"' }
+    @{ File = "$root\installer.iss";                                    Found = Get-VersionFrom "$root\installer.iss" '#define MyAppVersion "([\d.]+)"' },
+    @{ File = "$root\ShellExtension\AppxManifest.xml";                 Found = Get-VersionFrom "$root\ShellExtension\AppxManifest.xml" 'Identity[^>]*Version="([\d.]+)"' }
 )
 foreach ($c in $checks) {
     if ($c.Found -ne $Version) {
         throw "Version mismatch: $($c.File) says $($c.Found), but -Version is $Version. Bump it first, rebuild, then re-run."
     }
+}
+
+# The Setup must contain the Win11 shell DLL, or the app's
+# Register Windows 11 Menu item ships broken. installer.iss skips it
+# silently when missing, so refuse here instead: download the
+# FolderMagicianShell artifact from GitHub Actions into
+# ShellExtension\, recompile installer.iss, then re-run this script.
+if (-not (Test-Path "$root\ShellExtension\FolderMagicianShell.dll")) {
+    throw "ShellExtension\FolderMagicianShell.dll is missing, so the Setup was built without the Windows 11 menu DLL. Download it from GitHub Actions (Build Shell Extension), put it in ShellExtension\, recompile installer.iss, then re-run."
 }
 
 $hash = (Get-FileHash -Path $SetupPath -Algorithm SHA256).Hash.ToLowerInvariant()
