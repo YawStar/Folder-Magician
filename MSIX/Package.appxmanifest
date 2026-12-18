@@ -31,7 +31,6 @@
       <com:Extension Category="windows.comServer"><com:ComServer><com:SurrogateServer DisplayName="FolderMagicianShell"><com:Class Id="8E4A2C10-9B3F-4E5A-A1C2-595757535442" Path="FolderMagicianShell.dll" ThreadingModel="STA"/></com:SurrogateServer></com:ComServer></com:Extension>
       <desktop4:Extension Category="windows.fileExplorerContextMenus"><desktop4:FileExplorerContextMenus>
         <desktop5:ItemType Type="Directory"><desktop5:Verb Id="YSFolderMagician" Clsid="8E4A2C10-9B3F-4E5A-A1C2-595757535442"/></desktop5:ItemType>
-        <desktop5:ItemType Type="Directory\Background"><desktop5:Verb Id="YSFolderMagicianBackground" Clsid="8E4A2C10-9B3F-4E5A-A1C2-595757535442"/></desktop5:ItemType>
       </desktop4:FileExplorerContextMenus></desktop4:Extension>
     </Extensions>
   </Application></Applications>

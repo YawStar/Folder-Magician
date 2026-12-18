@@ -32,8 +32,9 @@ internal static class ContextMenuService
 
         // Right-click ON a folder  ->  %1 is that folder
         BuildMenu(MenuKey, exe, "%1");
-        // Right-click on empty space INSIDE a folder  ->  %V is that folder
-        BuildMenu(BackgroundMenuKey, exe, "%V");
+        // Folder right-click only (no Directory\Background menu);
+        // remove any background menu left by older versions.
+        Registry.CurrentUser.DeleteSubKeyTree(BackgroundMenuKey, throwOnMissingSubKey: false);
 
         SettingsStore.Set("ContextMenuRegistration", "1");
     }
