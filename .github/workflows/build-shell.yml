@@ -1,0 +1,20 @@
+name: Build Shell Extension
+on:
+  workflow_dispatch:
+  push:
+    paths: [ 'ShellExtension/**', '.github/workflows/build-shell.yml' ]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build FolderMagicianShell.dll
+        working-directory: ShellExtension
+        run: cl /LD /EHsc /O2 FolderMagicianShell.cpp /link /DEF:FolderMagicianShell.def ole32.lib shell32.lib shlwapi.lib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FolderMagicianShell
+          path: ShellExtension/FolderMagicianShell.dll

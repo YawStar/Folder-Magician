@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full MSIX package for the Microsoft Store (binaries INSIDE the
+     package, installed read-only under WindowsApps, Store signs and
+     updates it). This is different from ShellExtension\AppxManifest.xml,
+     which is the sparse/external-location identity package for Inno.
+
+     __IDENTITY_NAME__ and __PUBLISHER__ are replaced by build-msix.ps1
+     with the exact values from Partner Center (App management >
+     App identity) after reserving the app name. Do not submit with
+     placeholder values. ProcessorArchitecture is x64 because the
+     shell-extension DLL must match 64-bit Explorer; the main exe
+     itself stays x86 (USkinDLL.dll is 32-bit) and runs under WOW64. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  IgnorableNamespaces="uap rescap desktop4 desktop5 com">
+  <Identity Name="__IDENTITY_NAME__" Publisher="__PUBLISHER__" Version="__VERSION__" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>YawStar Folder Magician</DisplayName>
+    <PublisherDisplayName>YawHackka (YawStar)</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
+  <Resources><Resource Language="en-us"/></Resources>
+  <Applications><Application Id="App" Executable="YawStar Folder Magician.exe" EntryPoint="Windows.FullTrustApplication">
+    <uap:VisualElements DisplayName="YawStar Folder Magician" Description="Folder icon changer" BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" Wide310x150Logo="Assets\Wide310x150Logo.png"/>
+    <Extensions>
+      <com:Extension Category="windows.comServer"><com:ComServer><com:SurrogateServer DisplayName="FolderMagicianShell"><com:Class Id="8E4A2C10-9B3F-4E5A-A1C2-595757535442" Path="FolderMagicianShell.dll" ThreadingModel="STA"/></com:SurrogateServer></com:ComServer></com:Extension>
+      <desktop4:Extension Category="windows.fileExplorerContextMenus"><desktop4:FileExplorerContextMenus>
+        <desktop5:ItemType Type="Directory"><desktop5:Verb Id="YSFolderMagician" Clsid="8E4A2C10-9B3F-4E5A-A1C2-595757535442"/></desktop5:ItemType>
+        <desktop5:ItemType Type="Directory\Background"><desktop5:Verb Id="YSFolderMagicianBackground" Clsid="8E4A2C10-9B3F-4E5A-A1C2-595757535442"/></desktop5:ItemType>
+      </desktop4:FileExplorerContextMenus></desktop4:Extension>
+    </Extensions>
+  </Application></Applications>
+  <Capabilities><rescap:Capability Name="runFullTrust"/><rescap:Capability Name="unvirtualizedResources"/></Capabilities>
+</Package>

@@ -1,0 +1,93 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- x86: USkinDLL.dll (the theme engine) is 32-bit only, like the AutoIt build -->
+    <PlatformTarget>x86</PlatformTarget>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Original Main_Icon.ico as the exe icon -->
+    <ApplicationIcon>Resources\Main_Icon.ico</ApplicationIcon>
+
+    <!-- Same identity as the AutoIt build (AutoIt3Wrapper directives) -->
+    <AssemblyName>YawStar Folder Magician</AssemblyName>
+    <RootNamespace>YawStar.FolderMagician</RootNamespace>
+    <Version>1.5.2.32</Version>
+    <AssemblyVersion>1.5.2.32</AssemblyVersion>
+    <FileVersion>1.5.2.32</FileVersion>
+    <Product>YawStar Folder Magician</Product>
+    <Company>YawStar</Company>
+    <Authors>YawHackka</Authors>
+    <Copyright>YawHackka (YawStar©2009)</Copyright>
+    <Description>Change folder icon easily.</Description>
+  </PropertyGroup>
+
+  <!-- Original icons, embedded so the exe stays a single file -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\Main_Icon.ico" LogicalName="YawStar.FolderMagician.Main_Icon.ico" />
+    <EmbeddedResource Include="Resources\Custom_Icon.ico" LogicalName="YawStar.FolderMagician.Custom_Icon.ico" />
+    <EmbeddedResource Include="Resources\Color_Icon.ico" LogicalName="YawStar.FolderMagician.Color_Icon.ico" />
+    <EmbeddedResource Include="Resources\Design_Icon.ico" LogicalName="YawStar.FolderMagician.Design_Icon.ico" />
+    <EmbeddedResource Include="Resources\Personal_Icon.ico" LogicalName="YawStar.FolderMagician.Personal_Icon.ico" />
+    <!-- USkin engine exactly as embedded in _USkinDLL.au3 (LZNT-compressed,
+         decompressed at runtime with RtlDecompressBuffer like the UDF) and
+         the Default theme (.msstyles, shipped as Default.dll in the original),
+         gzip-compressed to keep the exe small. -->
+    <EmbeddedResource Include="Resources\USkinDLL.lznt" LogicalName="YawStar.FolderMagician.USkinDLL.lznt" />
+    <EmbeddedResource Include="Resources\Default.msstyles.gz" LogicalName="YawStar.FolderMagician.Default.msstyles.gz" />
+    <!-- Original B64 pictures/font (Base64_Data_0_xdm9.au3), resized/compressed -->
+    <EmbeddedResource Include="Resources\Info_Leave.png" LogicalName="YawStar.FolderMagician.Info_Leave.png" />
+    <EmbeddedResource Include="Resources\Info_Hover.png" LogicalName="YawStar.FolderMagician.Info_Hover.png" />
+    <EmbeddedResource Include="Resources\Main_Icon.png" LogicalName="YawStar.FolderMagician.Main_Icon.png" />
+    <EmbeddedResource Include="Resources\About_Icon.ico" LogicalName="YawStar.FolderMagician.About_Icon.ico" />
+    <EmbeddedResource Include="Resources\Template_ImageFolder.png" LogicalName="YawStar.FolderMagician.Template_ImageFolder.png" />
+    <EmbeddedResource Include="Resources\Template_DiscArt.png" LogicalName="YawStar.FolderMagician.Template_DiscArt.png" />
+    <EmbeddedResource Include="Resources\Template_DVDBox.png" LogicalName="YawStar.FolderMagician.Template_DVDBox.png" />
+    <EmbeddedResource Include="Resources\Template_BluRayBox.png" LogicalName="YawStar.FolderMagician.Template_BluRayBox.png" />
+    <EmbeddedResource Include="Resources\Template_DualTabVer.png" LogicalName="YawStar.FolderMagician.Template_DualTabVer.png" />
+    <EmbeddedResource Include="Resources\Template_FolderHorizontal.png" LogicalName="YawStar.FolderMagician.Template_FolderHorizontal.png" />
+    <EmbeddedResource Include="Resources\Template_FolderVertical.png" LogicalName="YawStar.FolderMagician.Template_FolderVertical.png" />
+    <EmbeddedResource Include="Resources\Template_FolderWin11.png" LogicalName="YawStar.FolderMagician.Template_FolderWin11.png" />
+    <EmbeddedResource Include="Resources\Templates\BeOriginal-back.png" LogicalName="YawStar.FolderMagician.Templates.BeOriginal-back.png" />
+    <EmbeddedResource Include="Resources\Templates\BeOriginal-BackFx.png" LogicalName="YawStar.FolderMagician.Templates.BeOriginal-BackFx.png" />
+    <EmbeddedResource Include="Resources\Templates\BeOriginal-front.png" LogicalName="YawStar.FolderMagician.Templates.BeOriginal-front.png" />
+    <EmbeddedResource Include="Resources\Templates\BeOriginal-FrontFx.png" LogicalName="YawStar.FolderMagician.Templates.BeOriginal-FrontFx.png" />
+    <EmbeddedResource Include="Resources\Templates\DiscArt-Main.png" LogicalName="YawStar.FolderMagician.Templates.DiscArt-Main.png" />
+    <EmbeddedResource Include="Resources\Templates\DiscArt-Transparent.png" LogicalName="YawStar.FolderMagician.Templates.DiscArt-Transparent.png" />
+    <EmbeddedResource Include="Resources\Templates\DiscArt-Label.png" LogicalName="YawStar.FolderMagician.Templates.DiscArt-Label.png" />
+    <EmbeddedResource Include="Resources\Templates\DiscArt-Logo.png" LogicalName="YawStar.FolderMagician.Templates.DiscArt-Logo.png" />
+    <EmbeddedResource Include="Resources\Templates\DiscArt-Border.png" LogicalName="YawStar.FolderMagician.Templates.DiscArt-Border.png" />
+    <EmbeddedResource Include="Resources\Templates\dvdbox-dark.png" LogicalName="YawStar.FolderMagician.Templates.dvdbox-dark.png" />
+    <EmbeddedResource Include="Resources\Templates\dvdcase-bluray.png" LogicalName="YawStar.FolderMagician.Templates.dvdcase-bluray.png" />
+    <EmbeddedResource Include="Resources\Templates\DualTabV-Tab1.png" LogicalName="YawStar.FolderMagician.Templates.DualTabV-Tab1.png" />
+    <EmbeddedResource Include="Resources\Templates\DualTabV-Tab1FX.png" LogicalName="YawStar.FolderMagician.Templates.DualTabV-Tab1FX.png" />
+    <EmbeddedResource Include="Resources\Templates\DualTabV-Front.png" LogicalName="YawStar.FolderMagician.Templates.DualTabV-Front.png" />
+    <EmbeddedResource Include="Resources\Templates\DualTabV-FrontFX.png" LogicalName="YawStar.FolderMagician.Templates.DualTabV-FrontFX.png" />
+    <EmbeddedResource Include="Resources\Templates\foldervertical-side.png" LogicalName="YawStar.FolderMagician.Templates.foldervertical-side.png" />
+    <EmbeddedResource Include="Resources\Templates\foldervertical-sidefx.png" LogicalName="YawStar.FolderMagician.Templates.foldervertical-sidefx.png" />
+    <EmbeddedResource Include="Resources\Templates\foldervertical-sideshadow.png" LogicalName="YawStar.FolderMagician.Templates.foldervertical-sideshadow.png" />
+    <EmbeddedResource Include="Resources\Templates\foldervertical-main.png" LogicalName="YawStar.FolderMagician.Templates.foldervertical-main.png" />
+    <EmbeddedResource Include="Resources\Templates\foldervertical-mainfx.png" LogicalName="YawStar.FolderMagician.Templates.foldervertical-mainfx.png" />
+    <EmbeddedResource Include="Resources\Templates\folderhorizontal-top.png" LogicalName="YawStar.FolderMagician.Templates.folderhorizontal-top.png" />
+    <EmbeddedResource Include="Resources\Templates\folderhorizontal-topfx.png" LogicalName="YawStar.FolderMagician.Templates.folderhorizontal-topfx.png" />
+    <EmbeddedResource Include="Resources\Templates\folderhorizontal-topshadow.png" LogicalName="YawStar.FolderMagician.Templates.folderhorizontal-topshadow.png" />
+    <EmbeddedResource Include="Resources\Templates\folderhorizontal-main.png" LogicalName="YawStar.FolderMagician.Templates.folderhorizontal-main.png" />
+    <EmbeddedResource Include="Resources\Templates\folderhorizontal-mainfx.png" LogicalName="YawStar.FolderMagician.Templates.folderhorizontal-mainfx.png" />
+    <EmbeddedResource Include="Resources\Templates\Win11A-Back.png" LogicalName="YawStar.FolderMagician.Templates.Win11A-Back.png" />
+    <EmbeddedResource Include="Resources\Templates\Win11A-Back-Gradient.png" LogicalName="YawStar.FolderMagician.Templates.Win11A-Back-Gradient.png" />
+    <EmbeddedResource Include="Resources\Templates\Win11A-Front.png" LogicalName="YawStar.FolderMagician.Templates.Win11A-Front.png" />
+    <EmbeddedResource Include="Resources\Templates\Win11A-Front-BevelShadow.png" LogicalName="YawStar.FolderMagician.Templates.Win11A-Front-BevelShadow.png" />
+    <EmbeddedResource Include="Resources\Templates\Win11A-Front-Bevel.png" LogicalName="YawStar.FolderMagician.Templates.Win11A-Front-Bevel.png" />
+    <EmbeddedResource Include="Resources\Templates\Win11A-Front-Gradient.png" LogicalName="YawStar.FolderMagician.Templates.Win11A-Front-Gradient.png" />
+    <EmbeddedResource Include="Resources\Templates\Win11A-Front-GradientShadow.png" LogicalName="YawStar.FolderMagician.Templates.Win11A-Front-GradientShadow.png" />
+    <EmbeddedResource Include="Resources\Accent.ttf.gz" LogicalName="YawStar.FolderMagician.Accent.ttf.gz" />
+    <EmbeddedResource Include="Resources\PyidaungSu.ttf.gz" LogicalName="YawStar.FolderMagician.PyidaungSu.ttf.gz" />
+    <EmbeddedResource Include="Resources\FontAwesome.ttf.gz" LogicalName="YawStar.FolderMagician.FontAwesome.ttf.gz" />
+    <EmbeddedResource Include="Resources\HookOpenNcThemeData.dll.gz" LogicalName="YawStar.FolderMagician.HookOpenNcThemeData.dll.gz" />
+  </ItemGroup>
+
+</Project>

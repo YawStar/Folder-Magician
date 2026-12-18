@@ -1,0 +1,6 @@
+{
+  "version": "1.5.2.32",
+  "setupUrl": "https://github.com/YawStar/Folder-Magician/releases/download/v1.5.2.32/YawStarFolderMagician_Setup.exe",
+  "sha256": "REPLACE_WITH_SHA256_FROM_make-release.ps1",
+  "notes": "What's new in this version..."
+}

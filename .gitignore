@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+*.user
+Output/
+*.suo
+publish/
+publish-selfcontained/
+msix-stage/
+*.msix
+*.msixupload
+ShellExtension/*.dll
+ShellExtension/*.obj
+ShellExtension/*.exp
+ShellExtension/*.lib
