@@ -28,9 +28,9 @@
   <Applications><Application Id="App" Executable="YawStar Folder Magician.exe" EntryPoint="Windows.FullTrustApplication">
     <uap:VisualElements DisplayName="YawStar Folder Magician" Description="Folder icon changer" BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" Wide310x150Logo="Assets\Wide310x150Logo.png"/>
     <Extensions>
-      <com:Extension Category="windows.comServer"><com:ComServer><com:SurrogateServer DisplayName="FolderMagicianShell"><com:Class Id="8E4A2C10-9B3F-4E5A-A1C2-595757535442" Path="FolderMagicianShell.dll" ThreadingModel="STA"/></com:SurrogateServer></com:ComServer></com:Extension>
+      <com:Extension Category="windows.comServer"><com:ComServer><com:SurrogateServer DisplayName="FolderMagicianShell"><com:Class Id="8E4A2C10-9B3F-4E5A-A1C2-59575753542A" Path="FolderMagicianShell.dll" ThreadingModel="STA"/><com:Class Id="8E4A2C10-9B3F-4E5A-A1C2-59575753542B" Path="FolderMagicianShell.dll" ThreadingModel="STA"/><com:Class Id="8E4A2C10-9B3F-4E5A-A1C2-59575753542C" Path="FolderMagicianShell.dll" ThreadingModel="STA"/><com:Class Id="8E4A2C10-9B3F-4E5A-A1C2-59575753542D" Path="FolderMagicianShell.dll" ThreadingModel="STA"/></com:SurrogateServer></com:ComServer></com:Extension>
       <desktop4:Extension Category="windows.fileExplorerContextMenus"><desktop4:FileExplorerContextMenus>
-        <desktop5:ItemType Type="Directory"><desktop5:Verb Id="YSFolderMagician" Clsid="8E4A2C10-9B3F-4E5A-A1C2-595757535442"/></desktop5:ItemType>
+        <desktop5:ItemType Type="Directory"><desktop5:Verb Id="YSFolderMagician" Clsid="8E4A2C10-9B3F-4E5A-A1C2-59575753542A"/><desktop5:Verb Id="YSColorFolders" Clsid="8E4A2C10-9B3F-4E5A-A1C2-59575753542B"/><desktop5:Verb Id="YSDesignFolders" Clsid="8E4A2C10-9B3F-4E5A-A1C2-59575753542C"/><desktop5:Verb Id="YSPersonalFolders" Clsid="8E4A2C10-9B3F-4E5A-A1C2-59575753542D"/></desktop5:ItemType>
       </desktop4:FileExplorerContextMenus></desktop4:Extension>
     </Extensions>
   </Application></Applications>

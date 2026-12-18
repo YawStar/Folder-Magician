@@ -11,8 +11,15 @@
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "shlwapi.lib")
 
-static const CLSID CLSID_FolderMagician =
-{0x8E4A2C10,0x9B3F,0x4E5A,{0xA1,0xC2,0x59,0x57,0x57,0x53,0x54,0x42}};
+// Windows 11 modern menu supports only ONE submenu level, so each
+// group is its own top-level verb: Color / Design / Personal, plus
+// the main verb (Restore Default + Open). Four CLSIDs, one DLL.
+static const CLSID kClsids[4] = {
+{0x8E4A2C10,0x9B3F,0x4E5A,{0xA1,0xC2,0x59,0x57,0x57,0x53,0x54,0x42}}, // main
+{0x8E4A2C10,0x9B3F,0x4E5A,{0xA1,0xC2,0x59,0x57,0x57,0x53,0x54,0x43}}, // Color
+{0x8E4A2C10,0x9B3F,0x4E5A,{0xA1,0xC2,0x59,0x57,0x57,0x53,0x54,0x44}}, // Design
+{0x8E4A2C10,0x9B3F,0x4E5A,{0xA1,0xC2,0x59,0x57,0x57,0x53,0x54,0x45}}, // Personal
+};
 static long g_ref = 0;
 
 static std::wstring ExeDir() {
@@ -73,7 +80,7 @@ public:
     }
     IFACEMETHODIMP GetTitle(IShellItemArray*, LPWSTR* name) override {
         const wchar_t* t = L"YS Folder Magician";
-        if (kind_ == NODE_GROUP) t = kGroups[group_].title;
+        if (kind_ == NODE_GROUP) { static const wchar_t* gt[3] = {L"YS Color Folders", L"YS Design Folders", L"YS Personal Folders"}; t = gt[group_]; }
         else if (kind_ == NODE_LEAF) t = kGroups[group_].names[index_];
         else if (kind_ == NODE_RESTORE) t = L"Restore Default";
         else if (kind_ == NODE_OPEN) t = L"Open with YS Folder Magician";
@@ -98,7 +105,7 @@ public:
         *tip = nullptr; return E_NOTIMPL;
     }
     IFACEMETHODIMP GetCanonicalName(GUID* guid) override {
-        *guid = CLSID_FolderMagician; return S_OK;
+        *guid = kClsids[0]; return S_OK;
     }
     IFACEMETHODIMP GetState(IShellItemArray*, BOOL, EXPCMDSTATE* state) override {
         *state = ECS_ENABLED; return S_OK;
@@ -129,13 +136,12 @@ public:
 class EnumCommands : public IEnumExplorerCommand {
     long ref_ = 1; ULONG pos_ = 0; int parentKind_; int group_;
     ULONG Total() const {
-        if (parentKind_ == NODE_ROOT) return 5; // 3 groups + restore + open
+        if (parentKind_ == NODE_ROOT) return 2; // restore + open
         return (ULONG)kGroups[group_].count;
     }
     Command* Make(ULONG i) const {
         if (parentKind_ == NODE_ROOT) {
-            if (i < 3) return new Command(NODE_GROUP, (int)i);
-            if (i == 3) return new Command(NODE_RESTORE);
+            if (i == 0) return new Command(NODE_RESTORE);
             return new Command(NODE_OPEN);
         }
         return new Command(NODE_LEAF, group_, (int)i);
@@ -173,8 +179,9 @@ IFACEMETHODIMP Command::EnumSubCommands(IEnumExplorerCommand** ppEnum) {
 }
 
 class Factory : public IClassFactory {
-    long ref_ = 1;
+    long ref_ = 1; int verb_;
 public:
+    explicit Factory(int verb) : verb_(verb) {}
     IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
         if (riid == IID_IUnknown || riid == IID_IClassFactory) {
             *ppv = this; AddRef(); return S_OK;
@@ -188,7 +195,7 @@ public:
     }
     IFACEMETHODIMP CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override {
         if (outer) return CLASS_E_NOAGGREGATION;
-        Command* c = new Command(NODE_ROOT);
+        Command* c = verb_ == 0 ? new Command(NODE_ROOT) : new Command(NODE_GROUP, verb_ - 1);
         HRESULT hr = c->QueryInterface(riid, ppv); c->Release(); return hr;
     }
     IFACEMETHODIMP LockServer(BOOL lock) override {
@@ -198,8 +205,10 @@ public:
 };
 
 STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv) {
-    if (rclsid != CLSID_FolderMagician) return CLASS_E_CLASSNOTAVAILABLE;
-    Factory* f = new Factory();
+    int verb = -1;
+    for (int i = 0; i < 4; i++) if (rclsid == kClsids[i]) verb = i;
+    if (verb < 0) return CLASS_E_CLASSNOTAVAILABLE;
+    Factory* f = new Factory(verb);
     HRESULT hr = f->QueryInterface(riid, ppv); f->Release(); return hr;
 }
 STDAPI DllCanUnloadNow() { return g_ref == 0 ? S_OK : S_FALSE; }
