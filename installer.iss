@@ -65,6 +65,8 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Com
 ; Files the app itself creates beside the exe at runtime
 Type: files; Name: "{app}\USkinDLL.dll"
 Type: files; Name: "{app}\skin.log"
+; Hidden folder Windows creates for the sparse package identity
+Type: filesandordirs; Name: "{app}\microsoft.system.package.metadata"
 ; App data: skin.log (real location), BINS (USkin engine, Default.msstyles,
 ; HookOpenNcThemeData.dll), TEMP icons, fallback RES ICONS
 Type: filesandordirs; Name: "{userappdata}\YawStar\{#MyAppName}"
