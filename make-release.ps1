@@ -46,6 +46,26 @@ if (-not (Test-Path "$root\ShellExtension\FolderMagicianShell.dll")) {
     throw "ShellExtension\FolderMagicianShell.dll is missing, so the Setup was built without the Windows 11 menu DLL. Download it from GitHub Actions (Build Shell Extension), put it in ShellExtension\, recompile installer.iss, then re-run."
 }
 
+
+# The four shell CLSIDs in FolderMagicianShell.cpp must match the Class
+# and Verb entries in both manifests, or Explorer loads nothing and the
+# modern menu silently never appears. (Patch-72 shipped 542A-542D in the
+# manifests against 5442-5445 in the DLL; this check stops a repeat.)
+$shellClsids = @(
+    "8E4A2C10-9B3F-4E5A-A1C2-595757535442",
+    "8E4A2C10-9B3F-4E5A-A1C2-595757535443",
+    "8E4A2C10-9B3F-4E5A-A1C2-595757535444",
+    "8E4A2C10-9B3F-4E5A-A1C2-595757535445"
+)
+foreach ($manifest in @("$root\ShellExtension\AppxManifest.xml", "$root\MSIX\Package.appxmanifest")) {
+    $text = Get-Content -Path $manifest -Raw
+    foreach ($clsid in $shellClsids) {
+        if (([regex]::Matches($text, [regex]::Escape($clsid))).Count -lt 2) {
+            throw "Shell CLSID $clsid missing (Class or Verb) in $manifest. Fix the manifest to match FolderMagicianShell.cpp, then re-run."
+        }
+    }
+}
+
 $hash = (Get-FileHash -Path $SetupPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $info = [ordered]@{
     version  = $Version
