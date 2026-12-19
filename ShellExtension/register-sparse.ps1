@@ -15,6 +15,7 @@ if (-not (Test-Path $dll)) { throw "Missing $dll (run build-shell.bat from an x6
 Copy-Item $dll $InstallDir -Force
 Copy-Item (Join-Path $PSScriptRoot "AppxManifest.xml") $InstallDir -Force
 Copy-Item (Join-Path $PSScriptRoot "Assets") $InstallDir -Recurse -Force
+Copy-Item (Join-Path $PSScriptRoot "MenuIcons") $InstallDir -Recurse -Force
 
 Add-AppxPackage -Register (Join-Path $InstallDir "AppxManifest.xml") -ExternalLocation $InstallDir
 Write-Host "Registered. Restart Explorer (or sign out/in) if the modern menu does not appear yet."

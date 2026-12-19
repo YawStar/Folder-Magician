@@ -50,6 +50,7 @@ Copy-Item $exe $stage
 Copy-Item $dll $stage
 Copy-Item (Join-Path $root "publish-selfcontained\RES ICONS") $stage -Recurse
 Copy-Item (Join-Path $PSScriptRoot "Assets") $stage -Recurse
+Copy-Item (Join-Path $root "ShellExtension\MenuIcons") $stage -Recurse
 
 # App version 1.5.2.32 -> Store package version 1.5.32.0 (4th part is
 # reserved by the Store and must be 0; a .32 package is rejected).

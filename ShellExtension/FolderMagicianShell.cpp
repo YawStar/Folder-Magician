@@ -15,11 +15,12 @@
 // Windows 11 modern menu supports only ONE submenu level, so each
 // group is its own top-level verb: Color / Design / Personal, plus
 // the main verb (Restore Default + Open). Four CLSIDs, one DLL.
-static const CLSID kClsids[4] = {
+static const CLSID kClsids[5] = {
 {0x8E4A2C10,0x9B3F,0x4E5A,{0xA1,0xC2,0x59,0x57,0x57,0x53,0x54,0x42}}, // main
 {0x8E4A2C10,0x9B3F,0x4E5A,{0xA1,0xC2,0x59,0x57,0x57,0x53,0x54,0x43}}, // Color
 {0x8E4A2C10,0x9B3F,0x4E5A,{0xA1,0xC2,0x59,0x57,0x57,0x53,0x54,0x44}}, // Design
 {0x8E4A2C10,0x9B3F,0x4E5A,{0xA1,0xC2,0x59,0x57,0x57,0x53,0x54,0x45}}, // Personal
+{0x8E4A2C10,0x9B3F,0x4E5A,{0xA1,0xC2,0x59,0x57,0x57,0x53,0x54,0x46}}, // separator
 };
 static long g_ref = 0;
 
@@ -60,7 +61,7 @@ static const Group kGroups[] = {
 };
 
 // node kinds
-enum { NODE_ROOT, NODE_GROUP, NODE_LEAF, NODE_RESTORE, NODE_OPEN };
+enum { NODE_ROOT, NODE_GROUP, NODE_LEAF, NODE_RESTORE, NODE_OPEN, NODE_SEPARATOR };
 
 class Command : public IExplorerCommand {
     long ref_ = 1; int kind_; int group_; int index_;
@@ -80,7 +81,7 @@ public:
         if (r == 0) delete this; return r;
     }
     IFACEMETHODIMP GetTitle(IShellItemArray*, LPWSTR* name) override {
-        const wchar_t* t = L"YS Folder Magician";
+        const wchar_t* t = kind_ == NODE_SEPARATOR ? L"" : L"YS Folder Magician";
         if (kind_ == NODE_GROUP) { static const wchar_t* gt[3] = {L"Color Folders", L"Design Folders", L"Personal Folders"}; t = gt[group_]; }
         else if (kind_ == NODE_LEAF) t = kGroups[group_].names[index_];
         else if (kind_ == NODE_RESTORE) t = L"Restore Default";
@@ -129,7 +130,8 @@ public:
         return S_OK;
     }
     IFACEMETHODIMP GetFlags(EXPCMDFLAGS* flags) override {
-        *flags = (kind_ == NODE_ROOT || kind_ == NODE_GROUP)
+        *flags = kind_ == NODE_SEPARATOR ? ECF_ISSEPARATOR
+            : (kind_ == NODE_ROOT || kind_ == NODE_GROUP)
             ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
         return S_OK;
     }
@@ -198,7 +200,7 @@ public:
     }
     IFACEMETHODIMP CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override {
         if (outer) return CLASS_E_NOAGGREGATION;
-        Command* c = verb_ == 0 ? new Command(NODE_ROOT) : new Command(NODE_GROUP, verb_ - 1);
+        Command* c = verb_ == 0 ? new Command(NODE_ROOT) : verb_ == 4 ? new Command(NODE_SEPARATOR) : new Command(NODE_GROUP, verb_ - 1);
         HRESULT hr = c->QueryInterface(riid, ppv); c->Release(); return hr;
     }
     IFACEMETHODIMP LockServer(BOOL lock) override {
@@ -209,7 +211,7 @@ public:
 
 STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv) {
     int verb = -1;
-    for (int i = 0; i < 4; i++) if (rclsid == kClsids[i]) verb = i;
+    for (int i = 0; i < 5; i++) if (rclsid == kClsids[i]) verb = i;
     if (verb < 0) return CLASS_E_CLASSNOTAVAILABLE;
     Factory* f = new Factory(verb);
     HRESULT hr = f->QueryInterface(riid, ppv); f->Release(); return hr;
