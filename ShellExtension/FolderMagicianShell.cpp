@@ -81,7 +81,7 @@ public:
     }
     IFACEMETHODIMP GetTitle(IShellItemArray*, LPWSTR* name) override {
         const wchar_t* t = L"YS Folder Magician";
-        if (kind_ == NODE_GROUP) { static const wchar_t* gt[3] = {L"YS Color Folders", L"YS Design Folders", L"YS Personal Folders"}; t = gt[group_]; }
+        if (kind_ == NODE_GROUP) { static const wchar_t* gt[3] = {L"Color Folders", L"Design Folders", L"Personal Folders"}; t = gt[group_]; }
         else if (kind_ == NODE_LEAF) t = kGroups[group_].names[index_];
         else if (kind_ == NODE_RESTORE) t = L"Restore Default";
         else if (kind_ == NODE_OPEN) t = L"Open with YS Folder Magician";
