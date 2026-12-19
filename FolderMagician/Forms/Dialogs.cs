@@ -537,31 +537,27 @@ internal sealed class AboutForm : DarkForm
             TextAlign = HorizontalAlignment.Center,
             Font = Theme.InputFont(9.5f),
             Text =
-                "=========================================\r\n" +
-                "YawStar Folder Magician\r\n" +
-                "=========================================\r\n" +
-                "Open Source / MIT License\r\n" +
-                "ယခု Program သည် Open Source ဖြစ်ပြီး MIT License အောက်တွင် " +
-                "ဖြန့်ဝေထားပါသည်။ မည်သူမဆို အခမဲ့ အသုံးပြုခြင်း၊ ကူးယူခြင်း၊ " +
-                "ပြုပြင်ခြင်း၊ ပေါင်းစပ်ခြင်း၊ ထုတ်ဝေခြင်း၊ ဖြန့်ဝေခြင်းနှင့် " +
-                "ရောင်းချခြင်းတို့ကို လွတ်လပ်စွာ ပြုလုပ်နိုင်ပါသည်။ " +
-                "တစ်ခုတည်းသော စည်းကမ်းချက်မှာ မူရင်း Copyright အသိပေးချက်နှင့် " +
-                "ဤ License စာသားကို မိတ္တူအားလုံးတွင် ထည့်သွင်းထားရမည် ဖြစ်ပါသည်။\r\n" +
-                "Program ကို \"AS IS\" အတိုင်း အာမခံချက်မရှိဘဲ ပေးထားပြီး " +
-                "အသုံးပြုမှုကြောင့် ဖြစ်ပေါ်လာသော ပျက်စီးဆုံးရှုံးမှုများအတွက် " +
-                "ရေးသားသူတွင် တာဝန်မရှိပါ။\r\n" +
-                "Source Code : https://github.com/YawStar/Folder-Magician\r\n\r\n" +
-                "မင်္ဂလာပါ။ YawStar Folder Magician မှ ကြိုဆိုပါတယ်။ ဒီ Program သည် YawStar မှရေးသားထားသော Program များမှ တစ်ခုဖြစ်ပါတယ်။ " +
-                "ယခု Program သည် Folder Icon များကို မိမိစိတ်ကြိုက် ပြောင်းလဲနိုင်အောင် ပြုလုပ်ပေးသော Program ဖြစ်ပါတယ်။ " +
+                "\r\nမင်္ဂလာပါ။ YawStar Folder Magician မှ ကြိုဆိုပါတယ်။ ဒီ Program သည်\r\n" +
+                "YawStar မှရေးသားထားသော Program များမှ တစ်ခုဖြစ်ပါတယ်။\r\n" +
+                "ယခု Program သည် Windows OS အတွက်ဖြစ်ပြီး Folder Icon များကို\r\n" +
+                "မိမိစိတ်ကြိုက် အလွယ်တကူ ပြောင်းလဲနိုင်အောင် ပြုလုပ်ပေးသော\r\n" +
+                "Free Program တစ်ခုဖြစ်ပါတယ်။\r\n" +
                 "ယခု Program နဲ့ပါတ်သက်၍ အကြံပြုချက်များ၊ Bugs Error များကို အကြောင်းကြားလိုပါက " +
-                "YawStar ရဲ့ E-Mail ဖြစ်တဲ့ " + AppInfo.Email + " ထံသို့ E-Mail ပို့ပြီး ဆက်သွယ် နိုင်ပါတယ်။\r\n\r\n" +
+                "YawStar ရဲ့ E-Mail ဖြစ်တဲ့ " + AppInfo.Email + " ထံသို့ \r\n" +
+                "E-Mail ပို့ပြီး ဆက်သွယ် နိုင်သလို Project Repo မှာလဲ Issue ဖန်တီးပြီးလဲ\r\n" +
+                "အကြံပြုနိုင်ပါတယ်။\r\n\r\n" +
                 "အထူးကျေးဇူးတင်ရှိသူများ\r\n" +
                 "------------------------------------\r\n" +
                 "- ကျွန်တော်ရဲ့ မိဘနှစ်ပါး\r\n" +
                 "- ချစ်သူငယ်ချင်း ကျော်ဌေးနိုင် (ချစ်ကို)\r\n" +
                 "- မြန်မာစာအတွက် PyidaungSu font ရေးသားသူ\r\n" +
-                "- Coding ဆိုင်ရာ အချက်အလက်နဲ့ Knowledge တွေကိုရယူခဲ့တဲ့ Xanashi\r\n" +
-                "- www.google.com / www.wikipedia.com / www.microsoft.com",
+                "- Coding ဆိုင်ရာ အချက်အလက်နဲ့ Knowledge တွေကိုရယူခဲ့တဲ့\r\n" +
+                "-  Xanashi\r\n" +
+                "- https://stackoverflow.com/\r\n" +
+                "- https://www.w3schools.com/\r\n" +
+                "- https://www.sevenforums.com/\r\n" +
+                "- https://support.microsoft.com/\r\n" +
+                "- www.wikipedia.com / www.microsoft.com",
         };
         Controls.Add(agreement);
 

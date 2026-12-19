@@ -41,10 +41,11 @@ internal static class Theme
         return new Font(FontFamily.GenericSansSerif, size);
     }
 
-    public static TextBox MakeTextBox(int x, int y, int w, int h = 24)
+    public static TextBox MakeTextBox(int x, int y, int w, int h = 23)
     {
         var box = new TextBox
         {
+            AutoSize = false,
             Location = new Point(x, y),
             Size = new Size(w, h),
             Font = InputFont(),

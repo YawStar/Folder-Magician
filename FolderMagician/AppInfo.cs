@@ -7,7 +7,7 @@ internal static class AppInfo
 {
     public const string AppName = "YawStar Folder Magician";
     public const string Version = "1.5.2.32";
-    public const string ReleaseDate = "1/March/2026";
+    public const string ReleaseDate = "1/January/2027";
     public const string Programmer = "YawHackka";
     public const string Copyright = "YawHackka (YawStar)";
     public const string HomePage = "https://github.com/YawStar";

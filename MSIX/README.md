@@ -28,7 +28,7 @@ Inno Setup က မလိုတော့တာ မဟုတ်ပါ — ဖြ�
        -Publisher "CN=<Partner Center က Publisher>" -Version 1.5.2.32
    ```
 
-6. ထွက်လာတဲ့ `MSIX\YawStarFolderMagician_1.5.32.0_x64.msix` ကို
+6. ထွက်လာတဲ့ `MSIX\YawStarFolderMagician_1.5.2.32_x64.msix` ကို
    Partner Center ရဲ့ Packages အဆင့်မှာ upload တင်ပါ။
    Sign လုပ်စရာ မလိုပါ — Store က sign လုပ်ပေးပါတယ်။
 
@@ -46,7 +46,7 @@ Inno Setup က မလိုတော့တာ မဟုတ်ပါ — ဖြ�
 - Version တိုးတိုင်း AppInfo.cs / .csproj / installer.iss နဲ့အတူ
   ဒီ script ရဲ့ `-Version` ကိုပါ တူအောင် တိုးပါ။ Store က package
   version ရဲ့ စတုတ္ထအပိုင်းကို သူ့အတွက် သိမ်းထားလို့ 0 ဖြစ်ရပါတယ် —
-  script က app version 1.5.2.32 ကို package 1.5.32.0 လို့ အလိုအလျောက်
+  script က app version 1.5.2.32 ကို package 1.5.2.32 လို့ အလိုအလျောက်
   ပြောင်းပေးပါတယ် (1.5.2.33 ဆိုရင် 1.5.33.0)။
 - Partner Center submission မှာ **Privacy policy URL** လိုပါတယ် —
   data မစုတဲ့ Win32 app တွေအတွက်ပါ လိုတာပါ။ Repo root က

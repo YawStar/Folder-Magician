@@ -52,11 +52,11 @@ Copy-Item (Join-Path $root "publish-selfcontained\RES ICONS") $stage -Recurse
 Copy-Item (Join-Path $PSScriptRoot "Assets") $stage -Recurse
 Copy-Item (Join-Path $root "ShellExtension\MenuIcons") $stage -Recurse
 
-# App version 1.5.2.32 -> Store package version 1.5.32.0 (4th part is
-# reserved by the Store and must be 0; a .32 package is rejected).
+# Store package version: 4th part is reserved by the Store and must
+# be 0. App 1.5.2.32 -> package 1.5.2.32; app 1.5.2.32 -> 1.5.32.0.
 $parts = $Version.Split(".")
 if ($parts.Count -ne 4) { throw "-Version must be the 4-part app version, e.g. 1.5.2.32" }
-$pkgVersion = "$($parts[0]).$($parts[1]).$($parts[3]).0"
+$pkgVersion = if ($parts[3] -eq "0") { "$($parts[0]).$($parts[1]).$($parts[2]).0" } else { "$($parts[0]).$($parts[1]).$($parts[3]).0" }
 Write-Host "App version $Version -> Store package version $pkgVersion"
 
 $manifest = Get-Content (Join-Path $PSScriptRoot "Package.appxmanifest") -Raw
