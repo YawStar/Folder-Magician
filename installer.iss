@@ -47,6 +47,7 @@ Source: "publish\RES ICONS\*"; DestDir: "{app}\RES ICONS"; Flags: ignoreversion 
 Source: "ShellExtension\FolderMagicianShell.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "ShellExtension\AppxManifest.xml"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "ShellExtension\Assets\*"; DestDir: "{app}\Assets"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+Source: "ShellExtension\MenuIcons\*"; DestDir: "{app}\MenuIcons"; Flags: ignoreversion skipifsourcedoesntexist
 
 [InstallDelete]
 Type: files; Name: "{userprograms}\{#MyAppName}.lnk"

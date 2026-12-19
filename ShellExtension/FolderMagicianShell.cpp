@@ -94,7 +94,9 @@ public:
             p = ExeDir() + L"\\RES ICONS\\" + kGroups[group_].folder +
                 L"\\Folder_" + num + L".ico";
         } else if (kind_ == NODE_GROUP) {
-            p = ExeDir() + L"\\RES ICONS\\" + kGroups[group_].folder + L"\\Folder_00.ico";
+            // original mode icons, prettier than Folder_00 of each pack
+            static const wchar_t* mi[3] = {L"Color_Icon.ico", L"Design_Icon.ico", L"Personal_Icon.ico"};
+            p = ExeDir() + L"\\MenuIcons\\" + mi[group_];
         } else if (kind_ == NODE_RESTORE) {
             p = L"shell32.dll,295";
         } else {

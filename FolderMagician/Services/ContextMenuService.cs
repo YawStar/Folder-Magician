@@ -77,7 +77,7 @@ internal static class ContextMenuService
         {
             group.SetValue("MUIVerb", title);
             group.SetValue("SubCommands", "");
-            group.SetValue("Icon", $"\"{iconPath(0)}\"");
+            group.SetValue("Icon", $"\"{Path.Combine(AppContext.BaseDirectory, "MenuIcons", title + "_Icon.ico")}\"");
         }
         for (int i = 0; i < names.Length; i++)
         {

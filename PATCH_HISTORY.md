@@ -1,0 +1,78 @@
+# YawStar Folder Magician Patch History
+
+Versioning: the app version is set in `FolderMagician/AppInfo.cs` and must match `FolderMagician.csproj`, `installer.iss` and `app.manifest` (make-release.ps1 checks this). Patches are delivered as `YawStar Folder Magician_Patch-XX.zip`, newest first.
+- Patch 74: context-menu group entries (YS Color/Design/Personal Folders) now use the original mode icons (Color_Icon.ico / Design_Icon.ico / Personal_Icon.ico, shipped in MenuIcons beside the exe) instead of Folder_00.ico of each pack, which looked plain. Classic menu group icons use the same files.
+- Patch 73: fixed the four CLSIDs in both manifests (sparse AppxManifest.xml and MSIX Package.appxmanifest) - Patch 72 wrote ...542A-542D while the DLL uses ...5442-5445, so Explorer could not load any of the four verbs and the modern menu would not appear at all. Also restored the Patch 70 fixes that Patch 71/72 had skipped (Register/Unregister verification, make-release checks) and make-release.ps1 now also checks that manifest CLSIDs match the DLL, so this mistake is caught before a release.
+- Patch 72: Windows 11 modern menu supports only one submenu level, so Patch 71's nested Color/Design/Personal flyouts opened empty. The modern menu is now four top-level entries - YS Color Folders (13), YS Design Folders (13), YS Personal Folders (15) and YS Folder Magician (Restore Default / Open) - four CLSIDs in one DLL. The classic registry menu keeps the nested groups.
+- Patch 71: context menu restructured to Color / Design / Personal groups (13 / 13 / 15 items, each with its own icon) plus Restore Default and Open, in both the modern IExplorerCommand DLL and the classic registry menu. Before this only the 13 colors were in the menu.
+- Patch 70: Register/Unregister Windows 11 Menu can no longer report false success: PowerShell runs with $ErrorActionPreference = 'Stop' and the result is verified with Get-AppxPackage (package really present after register, really gone after unregister); the Assets folder is checked and quotes in the install path are escaped. make-release.ps1 also checks the sparse AppxManifest version and refuses to make a release if FolderMagicianShell.dll is missing (installer.iss would otherwise skip it silently).
+- Patch 69: Menu > Explorer Context Menu gained "Register Windows 11 Menu" and "Unregister Windows 11 Menu" (sparse package registration from inside the app, with a Developer Mode hint on failure). installer.iss now ships FolderMagicianShell.dll, AppxManifest.xml and Assets in the program root folder, and uninstall removes the sparse package.
+- Patch 68: adopted the user's own installer.iss edits: Start Menu shortcuts under {userstartmenu}, LicenseFile=LICENSE (MIT license page in Setup), WizardStyle=modern dynamic, desktop icon checked by default, Uninstall shortcut icon shell32.dll index 32.
+- Patch 67: context menu only on folder right-click, not on Directory Background (empty space inside a folder) - background verb removed from the sparse and MSIX manifests and from the classic registry menu, which also cleans up the old background key on install.
+- Patch 66: modern menu items show their own icons (color Folder_00.ico ... Folder_12.ico, Restore Default shell32.dll,295, Open uses the app icon) instead of every item showing the app icon.
+- Patch 65: GitHub Actions workflow build-shell.yml builds FolderMagicianShell.dll (x64) and uploads it as an artifact, because there is no Visual Studio on the development PC. Includes the Patch 64 Store fixes.
+- Patch 64: Microsoft Store blockers fixed: build-msix.ps1 stages the self-contained exe (a framework-dependent exe would not start on Store PCs without the .NET 8 Desktop x86 runtime; GitHub/Inno keeps the small exe), app version 1.5.2.32 maps to Store package 1.5.32.0 (the fourth part is reserved by the Store and must be 0), PRIVACY.md added (Partner Center requires a privacy policy URL even when no data is collected).
+- Patch 63: MSIX groundwork: sparse manifest fixed with uap10:AllowExternalContent, Assets logos generated, ShellExtension/build-shell.bat, register-sparse.ps1 copies DLL/manifest/Assets to the install folder, new MSIX/ folder for the full Store package (Package.appxmanifest with Partner Center identity tokens, build-msix.ps1), Store build defers Check for Update to the Store and extracts the USkin engine to AppData because WindowsApps is not writable. Inno stays for GitHub/WinGet.
+- Patch 62: Windows 11 modern context menu groundwork: ShellExtension/ with a native x64 IExplorerCommand COM DLL (13 colors + Restore Default + Open, launching the exe with --change-icon / --restore-default / --select-folder), sparse-package AppxManifest.xml and register-sparse.ps1 for Developer Mode testing. Distribution needs a signed MSIX (Microsoft Store signing covers the Store version).
+- Patch 61: uninstall also deletes %AppData%\YawStar\YawStar Folder Magician (skin.log, BINS, TEMP icons, fallback RES ICONS) and the empty %AppData%\YawStar, the Explorer context-menu registry keys, and HKCU\Software\YawStar if empty. Silent update installs do not delete settings/AppData.
+- Patch 60: uninstall deletes the runtime-created USkinDLL.dll and skin.log beside the exe, then removes the app folder and %LocalAppData%\Programs\YawStar if empty.
+- Patch 59: Start Menu shortcuts via {group} (user-confirmed working): "YawStar Folder Magician" folder with the app shortcut and a short "Uninstall" shortcut; uninstall deletes HKCU\Software\YawStar\YawStar Folder Magician.
+- Patch 58: Start Menu shortcuts via {userprograms} with UsePreviousGroup=no and removal of the old top-level shortcut. (Superseded by Patch 59.)
+- Patch 57: installer.iss [Files] reads the publish\ folder (publish.bat output) instead of a stale bin\...\publish exe; Setup/Uninstall icon set; publish folders added to .gitignore; publish-selfcontained.bat copies RES ICONS beside the exe.
+- Patch 56: install path is %LocalAppData%\Programs\YawStar\YawStar Folder Magician, so YawStar apps group together.
+- Patch 55: publish.bat and publish-selfcontained.bat no longer emit a .pdb file (DebugType=none, DebugSymbols=false).
+- Patch 54: Start Menu folder "YawStar Folder Magician" with app shortcut and Uninstall shortcut, like the other YawStar apps.
+- Patch 53: per-user install to %LocalAppData%\Programs with PrivilegesRequired=lowest (no admin UAC) - the x86 app had been installing into 64-bit Program Files, and silent self-update cannot elevate.
+- Patch 52: version bumped to 1.5.2.32 everywhere (AppInfo.cs, csproj, installer.iss, app.manifest, README) for the first v1.5.2.32 release; README code-structure and release steps updated.
+- Patch 51: solution/project folder/csproj renamed to FolderMagician; exe name stays "YawStar Folder Magician.exe" via AssemblyName.
+- Patch 50: root folder renamed to Folder-Magician to match the GitHub repository name.
+- Patch 49: professional project structure: FolderMagician.sln, .gitignore, GitHub Actions build.yml, source folders Forms/ Services/ Native/ UI/.
+- Patch 48: update download is SHA-256 verified against the sha256 field in ReleaseInfo.json before silent install (mismatch = deleted, not run), setupUrl restricted to this repo's releases, make-release.ps1 generates ReleaseInfo.json and checks version consistency, installer relaunches the app after a silent self-update (/RELAUNCH=1).
+- Patch 47: Check for Update uses releases/latest/download/ReleaseInfo.json instead of the GitHub API (ISPs in Myanmar sometimes block the API); releases are tagged like v1.5.2.32 with Setup exe and ReleaseInfo.json as assets.
+- Patch 46: real Check for Update: compares the latest release with the app version, downloads the Setup exe and silently installs it; installer.iss (Inno Setup) included. Inno for GitHub/WinGet, MSIX separate for Microsoft Store.
+- Patch 45: README License section (MIT for the source code; icons, images, fonts and other third-party assets belong to their owners and are not covered by MIT) and LICENSE file included.
+- Patch 44: About agreement rewritten for the open-source MIT License (Burmese), with the source link.
+- Patch 43: main window 485x430 (user's own fix) and About Close button moved so the three button gaps are equal.
+- Patch 42: title right padding reduced.
+- Patch 41: title path transform accounts for the bounds offset so the bottom is not clipped.
+- Patch 40: original Accent.ttf embedded for the GDI+ title (Titan One removed); title scaled to fit width and height.
+- Patch 39: Titan One font embedded for the title. (Superseded by the original Accent.ttf in Patch 40.)
+- Patch 38: title drawn with GDI+ (GraphicsPath, black fill, cyan outline) instead of the title PNG; PNG resource removed.
+- Patch 37: Windows 11 template FX corrected to true ImageMagick semantics: brighter/darker copies of the image composited through the bevel/gradient mask alpha (Patch 36 overlays washed the front pale).
+- Patch 36: Windows 11 template bevel/gradient/shadow FX layers drawn as white/black overlays instead of image masks, so the front has shape instead of looking flat.
+- Patch 35: Windows 11 template back/gradient layers at full 512 (tab left edge filled), saturation toned down to 1.38 after the Patch 34 blue overshoot.
+- Patch 34: template back/blur layers get a saturation/brightness/contrast boost (ImageMagick -modulate) so the Windows 11 tab/back are solid like the original, not washed out.
+- Patch 33: Templates use the original RES IMAGES layers (32 used PNGs embedded, about 383 KB) composited in-process at 512x512 - no ImageMagick needed.
+- Patch 32: About links point to GitHub: GitHub Profile (github.com/YawStar) and GitHub Repo (github.com/YawStar/Folder-Magician).
+- Patch 31: About buttons: Register became Donate, Purchase became Check for Update.
+- Patch 30: Choose dialog row spacing increased so descenders (Desktop "p", zipfldr "p") are not clipped.
+- Patch 29: Choose (CPL, DLL, EXE, ICL, OCX) dialog uses the original layout: radio buttons, 3 columns x 14 rows, all 42 entries visible, double-click accepts.
+- Patch 28: drag-drop/Browse preview reads desktop.ini more robustly: both IconFile and IconResource candidates are tried (absolute, relative, %variables%, same name in folder, YSFolderIcon fallback), BOM stripped, [ShellClassInfo] without the dot accepted.
+- Patch 27: after Apply, the preview shows the installed icon file directly instead of re-reading desktop.ini.
+- Patch 26: drag-drop preview: IconFile takes precedence over IconResource, UTF-16-no-BOM ini detection, fallback to the newest YSFolderIcon_*.ico in the folder.
+- Patch 25: icon cleanup: Apply deletes all old YSFolderIcon_*.ico except the newly installed one, Restore deletes all of them.
+- Patch 24: About dialog height reduced so the buttons end with an even margin.
+- Patch 23: About: agreement text centered, links yellow with cyan hover, Version yellow bold.
+- Patch 22: MsgBox OK click fixed (the drag handler ate button clicks); double-close guard.
+- Patch 21: MsgBox ported from the original _MsgBox flat/metro message box (FontAwesome glyphs, type colours, timeout, fade-out).
+- Patch 20: title slide-in animation sped up (four-space steps).
+- Patch 19: GuiBusy hides the preview icon behind the loading spinner; GuiReady restores it.
+- Patch 18: code-drawn LoadingSpinner (rotating segmented ring, transparent) replaces Loading.gif; exe about 158 KB smaller.
+- Patch 17: original Loading.gif shown during Apply/Restore/Rebuild; operations made async so it animates.
+- Patch 16: Rebuild shell icon cache also runs ie4uinit.exe -show (real Windows 10/11 icon cache rebuild).
+- Patch 15: Rebuild shell icon cache uses the original notify sequence plus SHFlushSFCache; flush after Apply.
+- Patch 14: Apply/Restore call SHGetSetFolderCustomSettings (FCS_FORCEWRITE) like the original, so Explorer repaints the folder icon immediately.
+- Patch 13: crisp preview: the largest PNG entry of the .ico is decoded directly and scaled with HighQualityBicubic.
+- Patch 12: original RES ICONS folder (Color 13, Design 13, Personal 15) ships beside the exe and is preferred like the original; InfoTip label widths exact; default preview folder from imageres.dll.
+- Patch 11: buttons and group boxes always owner-drawn dark (GUIDarkMode colours); text boxes use the UDF colours.
+- Patch 10: GUIDarkMode ported (dark title bar, dark inputs); buttons still white at this point.
+- Patch 09: fixed Patch 08 build errors and the DPI warning (ApplicationHighDpiMode SystemAware in the csproj).
+- Patch 08: original Base64 assets reused: app title PNG, Info hover/leave, About logo/icon, eight template preview PNGs, PyidaungSu font.
+- Patch 07: exe size reduced: framework-dependent publishing (about 1.5 MB instead of the 140 MB self-contained build) and compressed embedded resources.
+- Patch 06: USkin engine loading fixed: embedded as the original base64/LZNT, decompressed at runtime with RtlDecompressBuffer like _USkinDLL.au3, loaded via LoadLibraryW.
+- Patch 05: USkin diagnostics and skin.log.
+- Patch 04: exact _GUIEnhanceAnimateTitle SLIDE algorithm from GUIEnhance.au3.
+- Patch 03: real USkin Default theme integration (Default.dll is really a .msstyles file); project changed to x86.
+- Patch 02: single instance, first title animation, original mode/main icons embedded.
+- Patch 01: first complete C# rewrite of the AutoIt original (.NET 8 WinForms): Custom Icon/Image, Choose dialog, Color 13 + Custom Color HSL editor, Design 13 + More, Personal 15 + Templates 8, InfoTip/Folder Name/CLSID, Apply/Restore, Menu, About, registry settings, CLI switches --select-folder / --change-icon / --restore-default.
+- Base: YawStar Folder Magician v1.5.2.31, originally written in AutoIt.
