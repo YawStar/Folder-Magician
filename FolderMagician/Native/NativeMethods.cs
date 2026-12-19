@@ -16,6 +16,7 @@ internal static class NativeMethods
     private static extern void SHChangeNotify(int wEventId, uint uFlags, string? dwItem1, string? dwItem2);
 
     private const int SHCNE_UPDATEITEM = 0x00002000;
+    private const int SHCNE_RENAMEFOLDER = 0x00020000;
 
     /// <summary>
     /// _Refresh_Shell_Icons: SHChangeNotify(SHCNE_ASSOCCHANGED) twice with
@@ -30,6 +31,11 @@ internal static class NativeMethods
             if (!string.IsNullOrEmpty(folder))
             {
                 SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, folder, null);
+                // InfoTip / Folder Name / CLSID-only changes: Explorer
+                // caches desktop.ini and UPDATEITEM alone does not make
+                // it re-read the display name. A rename notify with the
+                // same old/new path forces a full re-read.
+                SHChangeNotify(SHCNE_RENAMEFOLDER, SHCNF_PATHW | SHCNF_FLUSH, folder, folder);
                 string? parent = Path.GetDirectoryName(
                     folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
                 if (!string.IsNullOrEmpty(parent))
@@ -41,7 +47,20 @@ internal static class NativeMethods
             System.Threading.Tasks.Task.Run(() =>
             {
                 System.Threading.Thread.Sleep(500);
-                try { SHChangeNotify(SHCNE_ASSOCCHANGED, 0, null, null); }
+                try
+                {
+                    // Repeat the item/dir notify too: display-name and
+                    // CLSID changes can lag behind the icon repaint.
+                    if (!string.IsNullOrEmpty(folder))
+                    {
+                        SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, folder, null);
+                        string? parent = Path.GetDirectoryName(
+                            folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                        if (!string.IsNullOrEmpty(parent))
+                            SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSH, parent, null);
+                    }
+                    SHChangeNotify(SHCNE_ASSOCCHANGED, 0, null, null);
+                }
                 catch { /* best-effort */ }
             });
         }

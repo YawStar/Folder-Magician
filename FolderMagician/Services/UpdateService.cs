@@ -12,8 +12,8 @@ namespace YawStar.FolderMagician;
 /// release's file with that name.
 /// ReleaseInfo.json format (generate it with make-release.ps1, do not
 /// write the hash by hand):
-/// { "version": "1.5.2.32",
-///   "setupUrl": "https://github.com/YawStar/Folder-Magician/releases/download/v1.5.2.32/YawStarFolderMagician_Setup.exe",
+/// { "version": "1.5.3.0",
+///   "setupUrl": "https://github.com/YawStar/Folder-Magician/releases/download/v1.5.3.0/YawStarFolderMagician_Setup.exe",
 ///   "sha256": "&lt;SHA-256 of the Setup exe, hex&gt;",
 ///   "notes": "What's new..." }
 /// The downloaded Setup is only run if its SHA-256 matches "sha256", so a
@@ -57,7 +57,10 @@ internal static class UpdateService
 
     /// <summary>Download the Setup exe to Temp, verify its SHA-256, run it
     /// silently (it relaunches the app via /RELAUNCH=1), then exit.</summary>
-    public static async Task DownloadAndInstallAsync(UpdateInfo info)
+    /// <returns>Path of the verified Setup exe, ready to run.</returns>
+    public static async Task<string> DownloadAndInstallAsync(UpdateInfo info,
+        IProgress<(long Done, long? Total)>? progress = null,
+        CancellationToken cancel = default)
     {
         if (info.SetupUrl == null) throw new InvalidOperationException("No Setup URL.");
         if (string.IsNullOrEmpty(info.Sha256))
@@ -67,12 +70,30 @@ internal static class UpdateService
 
         string path = Path.Combine(Path.GetTempPath(),
             $"YawStarFolderMagician_Setup_{info.Tag}.exe");
-        using (var http = new HttpClient())
+        try
         {
+            using var http = new HttpClient();
             http.DefaultRequestHeaders.UserAgent.ParseAdd("YawStarFolderMagician");
-            await using var src = await http.GetStreamAsync(info.SetupUrl);
+            using var resp = await http.GetAsync(info.SetupUrl,
+                HttpCompletionOption.ResponseHeadersRead, cancel);
+            resp.EnsureSuccessStatusCode();
+            long? total = resp.Content.Headers.ContentLength;
+            await using var src = await resp.Content.ReadAsStreamAsync(cancel);
             await using var dst = File.Create(path);
-            await src.CopyToAsync(dst);
+            var buf = new byte[81920];
+            long done = 0;
+            int n;
+            while ((n = await src.ReadAsync(buf, cancel)) > 0)
+            {
+                await dst.WriteAsync(buf.AsMemory(0, n), cancel);
+                done += n;
+                progress?.Report((done, total));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            try { File.Delete(path); } catch { /* best effort */ }
+            throw;
         }
 
         string actual;
@@ -87,9 +108,8 @@ internal static class UpdateService
                 "the update from the GitHub releases page.");
         }
 
-        Process.Start(new ProcessStartInfo(path,
-            "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RELAUNCH=1")
-        { UseShellExecute = true });
-        Application.Exit();
+        // The caller runs the Setup and exits: exiting from here would be
+        // blocked by the About window's close-lock while downloading.
+        return path;
     }
 }

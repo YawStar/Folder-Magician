@@ -1,13 +1,13 @@
 # YawStar Folder Magician - make ReleaseInfo.json for a GitHub release.
 #
 # Usage (after publish.bat + compiling installer.iss with Inno Setup 6):
-#   .\make-release.ps1 -Version 1.5.2.32 -SetupPath .\Output\YawStarFolderMagician_Setup.exe -Notes "What's new..."
+#   .\make-release.ps1 -Version 1.5.3.0 -SetupPath .\Output\YawStarFolderMagician_Setup.exe -Notes "What's new..."
 #
 # It refuses to run if the version does not match AppInfo.cs, the .csproj
 # and installer.iss (a mismatch makes Check for Update loop forever), then
 # writes ReleaseInfo.json next to this script with the Setup's SHA-256.
 # Upload BOTH YawStarFolderMagician_Setup.exe and ReleaseInfo.json as
-# assets of the GitHub release tagged v<Version> (e.g. v1.5.2.32).
+# assets of the GitHub release tagged v<Version> (e.g. v1.5.3.0).
 param(
     [Parameter(Mandatory = $true)][string]$Version,
     [Parameter(Mandatory = $true)][string]$SetupPath,

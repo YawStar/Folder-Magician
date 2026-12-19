@@ -5,7 +5,7 @@
 ; WinGet: wingetcreate new https://github.com/YawStar/Folder-Magician/releases/.../YawStarFolderMagician_Setup.exe
 
 #define MyAppName "YawStar Folder Magician"
-#define MyAppVersion "1.5.2.32"
+#define MyAppVersion "1.5.3.0"
 #define MyAppPublisher "YawHackka (YawStar)"
 #define MyAppURL "https://github.com/YawStar/Folder-Magician"
 #define MyAppExeName "YawStar Folder Magician.exe"
@@ -80,6 +80,10 @@ Root: HKCU; Subkey: "Software\YawStar"; Flags: dontcreatekey uninsdeletekeyifemp
 ; Explorer right-click menu (created by the app, not the installer):
 ; remove it too, or it points at the deleted exe
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\YawStar.FolderMagician"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\YawStar.AColorFolders"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\YawStar.BDesignFolders"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\YawStar.CPersonalFolders"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\YawStar.ZFolderMagician"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\YawStar.FolderMagician"; Flags: dontcreatekey uninsdeletekey
 
 [Run]

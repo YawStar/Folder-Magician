@@ -14,11 +14,11 @@
 #
 # Example:
 #   .\MSIX\build-msix.ps1 -IdentityName "12345YawHackka.YawStarFolderMagician" `
-#       -Publisher "CN=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" -Version 1.5.2.32
+#       -Publisher "CN=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" -Version 1.5.3.0
 #
-# -Version is the APP version (1.5.2.32). The Store reserves the 4th
+# -Version is the APP version (1.5.3.0). The Store reserves the 4th
 # part of the PACKAGE version, so it must be 0; this script maps
-# 1.5.2.32 -> package 1.5.32.0 automatically (revision moves to build,
+# 1.5.3.0 -> package 1.5.32.0 automatically (revision moves to build,
 # so 1.5.2.33 -> 1.5.33.0 still sorts as an update).
 #
 # Output: MSIX\YawStarFolderMagician_<PackageVersion>_x64.msix
@@ -28,7 +28,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$IdentityName,
     [Parameter(Mandatory = $true)][string]$Publisher,
-    [string]$Version = "1.5.2.32"
+    [string]$Version = "1.5.3.0"
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -53,9 +53,9 @@ Copy-Item (Join-Path $PSScriptRoot "Assets") $stage -Recurse
 Copy-Item (Join-Path $root "ShellExtension\MenuIcons") $stage -Recurse
 
 # Store package version: 4th part is reserved by the Store and must
-# be 0. App 1.5.2.32 -> package 1.5.2.32; app 1.5.2.32 -> 1.5.32.0.
+# be 0. App 1.5.3.0 -> package 1.5.3.0; app 1.5.2.32 -> 1.5.32.0.
 $parts = $Version.Split(".")
-if ($parts.Count -ne 4) { throw "-Version must be the 4-part app version, e.g. 1.5.2.32" }
+if ($parts.Count -ne 4) { throw "-Version must be the 4-part app version, e.g. 1.5.3.0" }
 $pkgVersion = if ($parts[3] -eq "0") { "$($parts[0]).$($parts[1]).$($parts[2]).0" } else { "$($parts[0]).$($parts[1]).$($parts[3]).0" }
 Write-Host "App version $Version -> Store package version $pkgVersion"
 

@@ -8,15 +8,6 @@ namespace YawStar.FolderMagician;
 internal sealed class MainForm : DarkForm
 {
     // $aFolderName / $aCLSID from the AutoIt source
-    private static readonly (string Name, string Value)[] FolderNamePresets =
-    {
-        ("None", ""),
-        ("Folder", @"@%SystemRoot%\system32\Shell32.dll,-4131"),
-        ("Various Folders", @"@%SystemRoot%\system32\Shell32.dll,-8709"),
-        ("My Documents", @"@%SystemRoot%\system32\Shell32.dll,-9227"),
-        ("Show recently opened files and folders", @"@%SystemRoot%\system32\Shell32.dll,-12692"),
-    };
-
     private static readonly (string Name, string Value)[] ClsidPresets =
     {
         ("None", ""),
@@ -53,6 +44,7 @@ internal sealed class MainForm : DarkForm
     private string? _selectedIconPath;   // $Target_IconPath — icon waiting to be applied
     private PictureBox? _selectedTile;
     private InfoRow _infoRow = InfoRow.InfoTip;
+    private bool _menuOpRunning; // one register/unregister at a time
 
     public MainForm(string? selectedFolder)
     {
@@ -794,6 +786,17 @@ internal sealed class MainForm : DarkForm
     }
 
     // -------------------------------------------------------------------- menu
+    /// <summary>Register/unregister runs PowerShell for seconds while
+    /// GuiBusy only shows the spinner - the menu can be reopened and a
+    /// second operation started on top of the first, interleaving
+    /// register/unregister. This guard makes the four items exclusive.</summary>
+    private bool TryBeginMenuOp()
+    {
+        if (_menuOpRunning) return false;
+        _menuOpRunning = true;
+        return true;
+    }
+
     private ContextMenuStrip BuildMenu()
     {
         var menu = new ContextMenuStrip
@@ -817,59 +820,71 @@ internal sealed class MainForm : DarkForm
         menu.Items.Add(new ToolStripSeparator());
 
         var explorerMenu = new ToolStripMenuItem("Explorer Context Menu");
-        var install = new ToolStripMenuItem("Install");
+        // Only one menu at a time: registering one unregisters the
+        // other first, or the classic menu shows two entries.
+        var install = new ToolStripMenuItem("Register Classic Menu (Win 7 to 10)");
         // Original: _GUI_Busy() + Sleep(500) around install/uninstall
         install.Click += async (_, _) =>
         {
+            if (!TryBeginMenuOp()) return;
             try
             {
                 GuiBusy();
+                await Task.Run(ShellRegistrationService.Unregister);
                 await Task.Run(ContextMenuService.Install);
                 await Task.Delay(500);
-                Done("Context Menu was successfully installed");
+                Done("Classic menu was successfully registered");
             }
-            catch (Exception ex) { Warn("An error occurred while installing Context Menu\n\n" + ex.Message); }
-            finally { GuiReady(); }
+            catch (Exception ex) { Warn("An error occurred while registering the classic menu\n\n" + ex.Message); }
+            finally { _menuOpRunning = false; GuiReady(); }
         };
-        var uninstall = new ToolStripMenuItem("Uninstall");
+        var uninstall = new ToolStripMenuItem("Unregister Classic Menu (Win 7 to 10)");
         uninstall.Click += async (_, _) =>
         {
+            if (!TryBeginMenuOp()) return;
             try
             {
                 GuiBusy();
                 await Task.Run(ContextMenuService.Uninstall);
                 await Task.Delay(500);
-                Done("Context Menu was successfully uninstalled");
+                Done("Classic menu was successfully unregistered");
             }
-            catch (Exception ex) { Warn("An error occurred while uninstalling Context Menu\n\n" + ex.Message); }
-            finally { GuiReady(); }
+            catch (Exception ex) { Warn("An error occurred while unregistering the classic menu\n\n" + ex.Message); }
+            finally { _menuOpRunning = false; GuiReady(); }
         };
         explorerMenu.DropDownItems.Add(install);
         explorerMenu.DropDownItems.Add(uninstall);
         explorerMenu.DropDownItems.Add(new ToolStripSeparator());
-        var registerShell = new ToolStripMenuItem("Register Windows 11 Menu");
+        var registerShell = new ToolStripMenuItem("Register Modern Menu (Win 11)");
         registerShell.Click += async (_, _) =>
         {
+            if (!TryBeginMenuOp()) return;
             try
             {
                 GuiBusy();
+                // Check Windows 11 / Developer Mode / files BEFORE
+                // removing the classic menu, or a known failure
+                // leaves no menu at all.
+                await Task.Run(ShellRegistrationService.EnsureCanRegister);
+                await Task.Run(ContextMenuService.Uninstall);
                 await Task.Run(ShellRegistrationService.Register);
-                Done("Windows 11 context menu was successfully registered.\n\nRestart Explorer if it does not appear yet.");
+                Done("Modern menu was successfully registered.\n\nRestart Explorer if it does not appear yet.");
             }
-            catch (Exception ex) { Warn("An error occurred while registering the Windows 11 menu\n\n" + ex.Message); }
-            finally { GuiReady(); }
+            catch (Exception ex) { Warn("An error occurred while registering the modern menu\n\n" + ex.Message); }
+            finally { _menuOpRunning = false; GuiReady(); }
         };
-        var unregisterShell = new ToolStripMenuItem("Unregister Windows 11 Menu");
+        var unregisterShell = new ToolStripMenuItem("Unregister Modern Menu (Win 11)");
         unregisterShell.Click += async (_, _) =>
         {
+            if (!TryBeginMenuOp()) return;
             try
             {
                 GuiBusy();
                 await Task.Run(ShellRegistrationService.Unregister);
-                Done("Windows 11 context menu was successfully unregistered.");
+                Done("Modern menu was successfully unregistered.");
             }
-            catch (Exception ex) { Warn("An error occurred while unregistering the Windows 11 menu\n\n" + ex.Message); }
-            finally { GuiReady(); }
+            catch (Exception ex) { Warn("An error occurred while unregistering the modern menu\n\n" + ex.Message); }
+            finally { _menuOpRunning = false; GuiReady(); }
         };
         explorerMenu.DropDownItems.Add(registerShell);
         explorerMenu.DropDownItems.Add(unregisterShell);
@@ -880,16 +895,11 @@ internal sealed class MainForm : DarkForm
         infoTipItem.Click += (_, _) => ShowInfoRow(InfoRow.InfoTip);
         menu.Items.Add(infoTipItem);
 
+        // Folder Name is typed directly in the bottom box (any plain
+        // text works as LocalizedResourceName), so no chooser dialog;
+        // only CLSID still needs its preset list.
         var folderNameItem = new ToolStripMenuItem("Folder Name");
-        folderNameItem.Click += (_, _) =>
-        {
-            using var dlg = new PresetChooserForm("Folder Name", FolderNamePresets, _txtFolderName.Text.Trim());
-            if (dlg.ShowDialog(this) == DialogResult.OK)
-            {
-                _txtFolderName.Text = dlg.ResultValue;
-                ShowInfoRow(InfoRow.FolderName);
-            }
-        };
+        folderNameItem.Click += (_, _) => ShowInfoRow(InfoRow.FolderName);
         menu.Items.Add(folderNameItem);
 
         var clsidItem = new ToolStripMenuItem("CLSID Name");

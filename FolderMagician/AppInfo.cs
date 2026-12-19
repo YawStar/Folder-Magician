@@ -6,7 +6,7 @@ namespace YawStar.FolderMagician;
 internal static class AppInfo
 {
     public const string AppName = "YawStar Folder Magician";
-    public const string Version = "1.5.2.32";
+    public const string Version = "1.5.3.0";
     public const string ReleaseDate = "1/January/2027";
     public const string Programmer = "YawHackka";
     public const string Copyright = "YawHackka (YawStar)";
@@ -43,6 +43,10 @@ internal static class AppInfo
     /// install folder, Store handles updates). A sparse package keeps the
     /// exe in the normal Inno install folder, so it is NOT this.
     /// </summary>
+    /// <summary>Windows 11 is build 22000+ (both report version 10.0).</summary>
+    public static bool IsWindows11 =>
+        Environment.OSVersion.Version.Build >= 22000;
+
     public static bool IsStorePackaged =>
         AppContext.BaseDirectory.Contains(@"\WindowsApps\",
             StringComparison.OrdinalIgnoreCase);

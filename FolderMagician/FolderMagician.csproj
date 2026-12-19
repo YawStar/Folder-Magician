@@ -16,9 +16,9 @@
     <!-- Same identity as the AutoIt build (AutoIt3Wrapper directives) -->
     <AssemblyName>YawStar Folder Magician</AssemblyName>
     <RootNamespace>YawStar.FolderMagician</RootNamespace>
-    <Version>1.5.2.32</Version>
-    <AssemblyVersion>1.5.2.32</AssemblyVersion>
-    <FileVersion>1.5.2.32</FileVersion>
+    <Version>1.5.3.0</Version>
+    <AssemblyVersion>1.5.3.0</AssemblyVersion>
+    <FileVersion>1.5.3.0</FileVersion>
     <Product>YawStar Folder Magician</Product>
     <Company>YawStar</Company>
     <Authors>YawHackka</Authors>

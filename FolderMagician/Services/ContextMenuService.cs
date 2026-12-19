@@ -13,7 +13,17 @@ namespace YawStar.FolderMagician;
 /// </summary>
 internal static class ContextMenuService
 {
-    private const string MenuKey = @"Software\Classes\Directory\shell\YawStar.FolderMagician";
+    private const string ShellKey = @"Software\Classes\Directory\shell";
+    private const string MenuKey = ShellKey + @"\YawStar.ZFolderMagician";
+    private static readonly string[] AllMenuKeys =
+    {
+        ShellKey + @"\YawStar.AColorFolders",
+        ShellKey + @"\YawStar.BDesignFolders",
+        ShellKey + @"\YawStar.CPersonalFolders",
+        MenuKey,
+        // Pre-Patch-90 nested layout
+        ShellKey + @"\YawStar.FolderMagician",
+    };
     private const string BackgroundMenuKey = @"Software\Classes\Directory\Background\shell\YawStar.FolderMagician";
 
     public static bool IsInstalled
@@ -30,59 +40,78 @@ internal static class ContextMenuService
         IconFactory.EnsureBuiltInPacks(); // menu icons must exist on disk
         string exe = Application.ExecutablePath;
 
+        // Start from a clean tree: leftover keys from older menu layouts
+        // mixed into the new one and Explorer rendered a truncated menu.
+        foreach (string key in AllMenuKeys)
+            Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false);
         // Right-click ON a folder  ->  %1 is that folder
-        BuildMenu(MenuKey, exe, "%1");
+        BuildMenu(exe, "%1");
         // Folder right-click only (no Directory\Background menu);
         // remove any background menu left by older versions.
         Registry.CurrentUser.DeleteSubKeyTree(BackgroundMenuKey, throwOnMissingSubKey: false);
 
+        // Verify the whole tree landed; a half-written menu renders
+        // truncated in Explorer with no error anywhere.
+        int groups = AllMenuKeys.Take(4).Count(k =>
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(k);
+            return key != null;
+        });
+        if (groups != 4)
+            throw new InvalidOperationException(
+                $"Classic menu registration incomplete: {groups} of 4 entries written.");
         SettingsStore.Set("ContextMenuRegistration", "1");
     }
 
     public static void Uninstall()
     {
-        Registry.CurrentUser.DeleteSubKeyTree(MenuKey, throwOnMissingSubKey: false);
+        foreach (string key in AllMenuKeys)
+            Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false);
         Registry.CurrentUser.DeleteSubKeyTree(BackgroundMenuKey, throwOnMissingSubKey: false);
         SettingsStore.Set("ContextMenuRegistration", "0");
     }
 
-    private static void BuildMenu(string rootKey, string exe, string placeholder)
+    private static void BuildMenu(string exe, string placeholder)
     {
-        using (var root = Registry.CurrentUser.CreateSubKey(rootKey))
+        // Flat top-level entries, like the modern menu. The nested
+        // two-level cascading layout was written correctly to the
+        // registry (verified by export) but Explorer rendered it
+        // truncated: only Color/Design groups, Design with one item.
+        AddGroup(AllMenuKeys[0], "Color Folders", exe, placeholder,
+            IconFactory.ColorFolders.Select(f => f.Name).ToArray(), IconFactory.ColorIconPath);
+        AddGroup(AllMenuKeys[1], "Design Folders", exe, placeholder,
+            IconFactory.DesignFolders.Select(f => f.Name).ToArray(), IconFactory.DesignIconPath);
+        AddGroup(AllMenuKeys[2], "Personal Folders", exe, placeholder,
+            IconFactory.PersonalFolders.Select(f => f.Name).ToArray(), IconFactory.PersonalIconPath);
+
+        using (var root = Registry.CurrentUser.CreateSubKey(MenuKey))
         {
             root.SetValue("MUIVerb", "YS Folder Magician");
             root.SetValue("SubCommands", "");
             root.SetValue("Icon", $"\"{exe}\",0");
         }
-
-        // Submenus: Color / Design / Personal, like the modern menu
-        AddGroup(rootKey, "00_Color", "Color", exe, placeholder,
-            IconFactory.ColorFolders.Select(f => f.Name).ToArray(), IconFactory.ColorIconPath);
-        AddGroup(rootKey, "01_Design", "Design", exe, placeholder,
-            IconFactory.DesignFolders.Select(f => f.Name).ToArray(), IconFactory.DesignIconPath);
-        AddGroup(rootKey, "02_Personal", "Personal", exe, placeholder,
-            IconFactory.PersonalFolders.Select(f => f.Name).ToArray(), IconFactory.PersonalIconPath);
-
-        AddItem(rootKey, "03_Restore Default", "Restore Default", "Shell32.dll,295",
+        AddItem(MenuKey, "00_Restore Default", "Restore Default", "Shell32.dll,295",
                 $"\"{exe}\" --restore-default \"{placeholder}\"");
-        AddItem(rootKey, "04_Open with YS Folder Magician", "Open with YS Folder Magician",
+        AddItem(MenuKey, "01_Open with YS Folder Magician", "Open with YS Folder Magician",
                 $"\"{exe}\",0", $"\"{exe}\" --select-folder \"{placeholder}\"");
     }
 
-    private static void AddGroup(string rootKey, string subKey, string title,
+    private static void AddGroup(string groupKey, string title,
         string exe, string placeholder, string[] names, Func<int, string> iconPath)
     {
-        string groupKey = $@"{rootKey}\shell\{subKey}";
         using (var group = Registry.CurrentUser.CreateSubKey(groupKey))
         {
             group.SetValue("MUIVerb", title);
             group.SetValue("SubCommands", "");
-            group.SetValue("Icon", $"\"{Path.Combine(AppContext.BaseDirectory, "MenuIcons", title + "_Icon.ico")}\"");
+            string groupIcon = Path.Combine(AppContext.BaseDirectory, "MenuIcons",
+                title.Split(' ')[0] + "_Icon.ico");
+            if (!File.Exists(groupIcon)) groupIcon = iconPath(0);
+            group.SetValue("Icon", $"\"{groupIcon}\",0");
         }
         for (int i = 0; i < names.Length; i++)
         {
             string icon = iconPath(i);
-            AddItem(groupKey, $"{i:00}_{names[i]}", names[i], $"\"{icon}\"",
+            AddItem(groupKey, $"{i:00}_{names[i]}", names[i], $"\"{icon}\",0",
                     $"\"{exe}\" --change-icon \"{placeholder}\" \"{icon}\"");
         }
     }

@@ -15,7 +15,7 @@
   xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   IgnorableNamespaces="uap uap10 rescap desktop4 desktop5 com">
-  <Identity Name="YawStar.FolderMagician" Publisher="CN=YawHackka" Version="1.5.2.32" ProcessorArchitecture="x64"/>
+  <Identity Name="YawStar.FolderMagician" Publisher="CN=YawHackka" Version="1.5.3.0" ProcessorArchitecture="x64"/>
   <Properties>
     <DisplayName>YawStar Folder Magician</DisplayName>
     <PublisherDisplayName>YawHackka (YawStar)</PublisherDisplayName>

@@ -9,12 +9,12 @@ namespace YawStar.FolderMagician;
 /// </summary>
 internal static class Theme
 {
-    public static readonly Color Background = Color.FromArgb(0x2E, 0x2E, 0x2E);
-    public static readonly Color Panel = Color.FromArgb(0x33, 0x33, 0x33);
-    public static readonly Color Border = Color.FromArgb(0x55, 0x55, 0x55);
+    public static readonly Color Background = Color.FromArgb(0x20, 0x20, 0x20); // original GUIDarkMode 0x202020
+    public static readonly Color Panel = Color.FromArgb(0x26, 0x26, 0x26);
+    public static readonly Color Border = Color.FromArgb(0x45, 0x45, 0x45);
     public static readonly Color Text = Color.White;
     public static readonly Color MutedText = Color.FromArgb(0xC8, 0xC8, 0xC8);
-    public static readonly Color InputBack = Color.FromArgb(0x45, 0x45, 0x45);
+    public static readonly Color InputBack = Color.FromArgb(0x2B, 0x2B, 0x2B);
     public static readonly Color Accent = Color.FromArgb(0x00, 0xE5, 0xEE); // title cyan
 
     public static Font UiFont(float size = 9.75f, FontStyle style = FontStyle.Regular) =>
@@ -51,7 +51,7 @@ internal static class Theme
             Font = InputFont(),
         };
         // GUIDarkMode 'Edit' colours (CFD theme is applied in DarkMode)
-        box.BackColor = Color.FromArgb(0x3F, 0x3F, 0x3F);
+        box.BackColor = Theme.InputBack;
         box.ForeColor = Color.FromArgb(0xE0, 0xE0, 0xE0);
         box.BorderStyle = BorderStyle.FixedSingle;
         return box;
@@ -200,12 +200,12 @@ internal class DarkButton : Button
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
 
-        Color top = _down ? Color.FromArgb(0x2A, 0x2A, 0x2A)
-                  : _hover ? Color.FromArgb(0x5A, 0x5A, 0x5A)
-                  : Color.FromArgb(0x4A, 0x4A, 0x4A);
-        Color bottom = _down ? Color.FromArgb(0x3A, 0x3A, 0x3A)
-                     : _hover ? Color.FromArgb(0x42, 0x42, 0x42)
-                     : Color.FromArgb(0x33, 0x33, 0x33);
+        Color top = _down ? Color.FromArgb(0x1E, 0x1E, 0x1E)
+                  : _hover ? Color.FromArgb(0x4A, 0x4A, 0x4A)
+                  : Color.FromArgb(0x3A, 0x3A, 0x3A);
+        Color bottom = _down ? Color.FromArgb(0x2A, 0x2A, 0x2A)
+                     : _hover ? Color.FromArgb(0x34, 0x34, 0x34)
+                     : Color.FromArgb(0x26, 0x26, 0x26);
 
         using var path = IconFactory.RoundedRect(rect, 3f);
         using (var brush = new LinearGradientBrush(rect, top, bottom, 90f))

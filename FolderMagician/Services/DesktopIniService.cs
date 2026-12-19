@@ -225,17 +225,23 @@ internal static class DesktopIniService
         sb.AppendLine($"Time={DateTime.Now:d/M/yyyy_HH:mm:ss}");
         sb.AppendLine($"Home Page={AppInfo.AppHomePage}");
 
+        // WinAPI first: SHGetSetFolderCustomSettings(FCS_FORCEWRITE) makes
+        // Explorer repaint the icon immediately, but it rewrites
+        // desktop.ini with only the icon - calling it after our write
+        // dropped LocalizedResourceName/CLSID, so name/CLSID changes
+        // only appeared on the NEXT Apply. Our ini write goes last.
+        if (!string.IsNullOrEmpty(shellIconFile))
+            NativeMethods.SetFolderCustomIcon(folder, shellIconFile, shellIconIndex);
+
         if (File.Exists(ini)) File.SetAttributes(ini, FileAttributes.Normal);
         File.WriteAllText(ini, sb.ToString(), Encoding.Unicode); // UTF-16LE + BOM
         File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System);
 
         var dir = new DirectoryInfo(folder);
         dir.Attributes |= FileAttributes.ReadOnly;
-
-        // WinAPI: SHGetSetFolderCustomSettings(FCS_FORCEWRITE) — the call
-        // that makes Explorer repaint the folder icon immediately.
-        if (!string.IsNullOrEmpty(shellIconFile))
-            NativeMethods.SetFolderCustomIcon(folder, shellIconFile, shellIconIndex);
+        // Bump the folder timestamp so Explorer notices desktop.ini
+        // changed even when only InfoTip/Folder Name/CLSID changed.
+        try { Directory.SetLastWriteTime(folder, DateTime.Now); } catch { }
 
         // Remove every older YSFolderIcon_*.ico we installed, keeping only
         // the new one. (Reading the old name from desktop.ini alone missed

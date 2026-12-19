@@ -437,7 +437,7 @@ internal sealed class PresetChooserForm : DarkForm
 {
     public string ResultValue { get; private set; } = "";
 
-    public PresetChooserForm(string title, (string Name, string Value)[] presets, string currentValue)
+    public PresetChooserForm(string title, (string Name, string Value)[] presets, string currentValue, bool allowCustom = false)
     {
         Text = title;
         ClientSize = new Size(402, 92);
@@ -459,14 +459,20 @@ internal sealed class PresetChooserForm : DarkForm
             Font = Theme.UiFont(10f),
         };
         foreach (var (name, _) in presets) combo.Items.Add(name);
+        if (allowCustom) combo.Items.Add("Custom...");
         int selected = Array.FindIndex(presets, p => p.Value == currentValue);
-        combo.SelectedIndex = selected >= 0 ? selected : 0;
+        bool isCustom = allowCustom && selected < 0 && currentValue.Length > 0;
+        combo.SelectedIndex = isCustom ? combo.Items.Count - 1 : Math.Max(0, selected);
         Controls.Add(combo);
 
         var ok = new DarkButton { Text = "OK", Location = new Point(176, 56), Size = new Size(100, 25) };
         ok.Click += (_, _) =>
         {
-            ResultValue = presets[Math.Max(0, combo.SelectedIndex)].Value;
+            // Custom... keeps the plain-text name in the main window's
+            // Folder Name box, where it can be edited.
+            ResultValue = allowCustom && combo.SelectedIndex == combo.Items.Count - 1
+                ? (isCustom ? currentValue : "")
+                : presets[Math.Max(0, combo.SelectedIndex)].Value;
             DialogResult = DialogResult.OK;
             Close();
         };
@@ -572,7 +578,16 @@ internal sealed class AboutForm : DarkForm
         Controls.Add(purchase);
         AcceptButton = close;
         CancelButton = close;
+        // While an update is downloading, About must stay open: closing it
+        // would close the owned progress dialog and cancel the download
+        // from behind the user's back. Cancel lives on the progress dialog.
+        FormClosing += (_, e) =>
+        {
+            if (_updateDownloading) e.Cancel = true;
+        };
     }
+
+    private bool _updateDownloading;
 
     private async Task CheckForUpdateAsync(DarkButton button)
     {
@@ -605,7 +620,12 @@ internal sealed class AboutForm : DarkForm
                 $"Version {info.Tag} is available. Download and install now?",
                 0, this);
             if (answer == 6) // IDYES
-                await UpdateService.DownloadAndInstallAsync(info);
+                await DownloadWithProgressAsync(info);
+        }
+        catch (OperationCanceledException)
+        {
+            MsgBox.Show(32, "Check for Update",
+                "The update download was cancelled.", 0, this);
         }
         catch (Exception ex)
         {
@@ -613,6 +633,117 @@ internal sealed class AboutForm : DarkForm
                 "Could not check for updates.\n\n" + ex.Message, 0, this);
         }
         finally { button.Enabled = true; }
+    }
+
+    private async Task DownloadWithProgressAsync(UpdateService.UpdateInfo info)
+    {
+        using var cts = new CancellationTokenSource();
+        using var form = new DarkForm
+        {
+            Text = "Downloading Update " + info.Tag,
+            ClientSize = new Size(380, 130),
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false,
+            StartPosition = FormStartPosition.Manual,
+            ShowInTaskbar = false,
+        };
+        // CenterParent does not apply to a modeless Show(owner), so place
+        // the dialog over the center of this (About) window by hand.
+        form.Location = new Point(
+            Left + (Width - form.Width) / 2,
+            Top + (Height - form.Height) / 2);
+        var label = new Label
+        {
+            Text = "Downloading...",
+            Location = new Point(15, 15),
+            Size = new Size(350, 20),
+            ForeColor = Theme.Text,
+        };
+        var bar = new ProgressBar
+        {
+            Location = new Point(15, 45),
+            Size = new Size(350, 23),
+            Minimum = 0,
+            Maximum = 100,
+        };
+        var cancel = new DarkButton
+        {
+            Text = "Cancel",
+            Location = new Point(265, 85),
+            Size = new Size(100, 32),
+        };
+        cancel.Click += (_, _) => { cancel.Enabled = false; cts.Cancel(); };
+        bool finished = false;
+        form.FormClosing += (_, e) =>
+        {
+            // Closing the dialog by hand cancels the download instead.
+            // Once the download is over (finished), let it really close -
+            // including on the error path, where nothing was cancelled.
+            if (!finished && !cts.IsCancellationRequested)
+            {
+                e.Cancel = true;
+                cancel.Enabled = false;
+                cts.Cancel();
+            }
+        };
+        form.Controls.Add(label);
+        form.Controls.Add(bar);
+        form.Controls.Add(cancel);
+
+        var progress = new Progress<(long Done, long? Total)>(p =>
+        {
+            double mb = p.Done / 1048576.0;
+            if (p.Total is > 0)
+            {
+                int pct = (int)(p.Done * 100 / p.Total.Value);
+                bar.Value = Math.Min(100, pct);
+                if (p.Done >= p.Total.Value)
+                {
+                    // Past this point the Setup is verified and installed;
+                    // Cancel can no longer stop it, so say what is happening.
+                    cancel.Enabled = false;
+                    label.Text = "Download complete. Verifying and installing...";
+                }
+                else
+                {
+                    label.Text = $"Downloading... {pct}%  ({mb:0.0} / {p.Total.Value / 1048576.0:0.0} MB)";
+                }
+            }
+            else
+            {
+                bar.Style = ProgressBarStyle.Marquee;
+                label.Text = $"Downloading... {mb:0.0} MB";
+            }
+        });
+
+        // About's own buttons (Donate / Close / Check for Update) stay
+        // disabled until the download ends; the progress dialog is in charge.
+        var aboutButtons = Controls.OfType<DarkButton>().ToList();
+        foreach (var b in aboutButtons) b.Enabled = false;
+        _updateDownloading = true;
+        form.Show(this);
+        string? setupPath = null;
+        try
+        {
+            setupPath = await UpdateService.DownloadAndInstallAsync(info, progress, cts.Token);
+        }
+        finally
+        {
+            finished = true;
+            form.Close();
+            _updateDownloading = false;
+            foreach (var b in aboutButtons) b.Enabled = true;
+        }
+        if (setupPath != null)
+        {
+            // Unlock first (above), then run Setup silently and exit so
+            // Inno can replace the running exe; /RELAUNCH=1 reopens us.
+            Process.Start(new ProcessStartInfo(setupPath,
+                "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RELAUNCH=1")
+            { UseShellExecute = true });
+            Application.Exit();
+        }
     }
 
     private static LinkLabel MakeLink(string text, string url, int x, int y)

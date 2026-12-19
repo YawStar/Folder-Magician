@@ -3,7 +3,7 @@
 # Usage:
 #   .\set-version.ps1 -Version 0.0.0.1     # old build, for update testing
 #   .\set-version.ps1 -Version 1.5.2.32    # test full release
-#   .\set-version.ps1 -Version 1.5.2.32     # back to the real release version
+#   .\set-version.ps1 -Version 1.5.3.0     # back to the real release version
 #
 # Updates AppInfo.cs, FolderMagician.csproj, app.manifest, installer.iss,
 # ShellExtension\AppxManifest.xml, MSIX\build-msix.ps1 and the sample
@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 
 if ($Version -notmatch '^\d+\.\d+\.\d+\.\d+$') {
-    throw "Version must be 4 parts, e.g. 1.5.2.32 (got: $Version)"
+    throw "Version must be 4 parts, e.g. 1.5.3.0 (got: $Version)"
 }
 foreach ($part in $Version.Split('.')) {
     if ([int]$part -gt 65535) { throw "Each version part must be 0-65535 (got: $Version)" }
