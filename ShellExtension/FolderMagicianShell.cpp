@@ -124,7 +124,7 @@ public:
         *tip = nullptr; return E_NOTIMPL;
     }
     IFACEMETHODIMP GetCanonicalName(GUID* guid) override {
-        *guid = kClsids[verb_]; guid->Data4[7] ^= (BYTE)(kind_ * 16 + index_ + group_); return S_OK;
+        *guid = kClsids[0]; guid->Data4[7] ^= (BYTE)(kind_ * 16 + index_ + group_); return S_OK;
     }
     IFACEMETHODIMP GetState(IShellItemArray*, BOOL, EXPCMDSTATE* state) override {
         *state = ECS_ENABLED; return S_OK;

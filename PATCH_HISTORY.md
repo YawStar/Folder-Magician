@@ -1,6 +1,7 @@
 # YawStar Folder Magician Patch History
 
 Versioning: the app version is set in `FolderMagician/AppInfo.cs` and must match `FolderMagician.csproj`, `installer.iss` and `app.manifest` (make-release.ps1 checks this). Patches are delivered as `YawStar Folder Magician_Patch-XX.zip`, newest first.
+- Patch 131: fix shell build error C2065 (verb_ not a member).
 - Patch 130: shell DLL built with /MT (no VC++ Runtime needed), multi-select folders all processed, GetCanonicalName unique per command.
 - Patch 129: Menu opens directly above the Menu button (actual preferred height instead of fixed 270).
 - Patch 128: menu item reads "Dark Mode" while in Light Mode (and vice versa); Light Mode extra width reduced to +12.
