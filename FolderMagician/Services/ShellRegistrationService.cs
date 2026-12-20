@@ -28,7 +28,7 @@ internal static class ShellRegistrationService
         if (!AppInfo.IsWindows11)
             throw new InvalidOperationException(
                 "The modern menu needs Windows 11.\n" +
-                "On Windows 7 to 10, use Register Classic Menu instead.");
+                "On Windows 10, use Register Classic Menu instead.");
         string manifest = Path.Combine(ExeDir, "AppxManifest.xml");
         string dll = Path.Combine(ExeDir, "FolderMagicianShell.dll");
         string logo = Path.Combine(ExeDir, "Assets", "StoreLogo.png");
@@ -139,7 +139,14 @@ internal static class ShellRegistrationService
 
     private static string RunPowerShell(string command)
     {
-        var psi = new ProcessStartInfo("powershell.exe",
+        // x86 process: plain powershell.exe resolves to 32-bit PowerShell
+        // where Appx cmdlets may not work; Sysnative reaches 64-bit.
+        string ps = Environment.Is64BitOperatingSystem
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                "Sysnative", "WindowsPowerShell", "v1.0", "powershell.exe")
+            : "powershell.exe";
+        if (!File.Exists(ps)) ps = "powershell.exe";
+        var psi = new ProcessStartInfo(ps,
             "-NoProfile -ExecutionPolicy Bypass -Command " +
             "\"$ErrorActionPreference = 'Stop'; " + command + "\"")
         {
@@ -154,7 +161,11 @@ internal static class ShellRegistrationService
         // the other fills its pipe buffer can deadlock.
         var stdout = proc.StandardOutput.ReadToEndAsync();
         var stderr = proc.StandardError.ReadToEndAsync();
-        proc.WaitForExit();
+        if (!proc.WaitForExit(60_000))
+        {
+            try { proc.Kill(entireProcessTree: true); } catch { }
+            throw new TimeoutException("PowerShell did not finish within 60 seconds.");
+        }
         string error = stderr.GetAwaiter().GetResult();
         string output = stdout.GetAwaiter().GetResult();
         if (proc.ExitCode != 0)

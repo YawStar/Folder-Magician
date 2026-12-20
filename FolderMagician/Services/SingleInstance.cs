@@ -12,7 +12,11 @@ namespace YawStar.FolderMagician;
 internal static class SingleInstance
 {
     private const string MutexName = @"Local\YawStar Folder Magician";
-    private const string PipeName = "YawStar.FolderMagician.SingleInstance";
+    // Per-user pipe name (SID): a machine-wide name breaks under fast
+    // user switching, where the second user cannot create the pipe.
+    private static string PipeName =>
+        "YawStar.FolderMagician.SingleInstance." +
+        (System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value ?? "default");
 
     private static Mutex? _mutex;
 

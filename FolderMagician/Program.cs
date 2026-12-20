@@ -16,6 +16,13 @@ internal static class Program
         // NOTE: ApplicationConfiguration.Initialize() (visual styles) is
         // called later, after USkin init — USkin must hook the process
         // before themed controls exist, like _USkin_Init before GUICreate.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => LogException(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            LogException(e.ExceptionObject as Exception ??
+                new Exception(e.ExceptionObject?.ToString() ?? "Unknown error"));
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        { LogException(e.Exception); e.SetObserved(); };
         AppInfo.EnsureFolders();
 
         string? selectedFolder = null;
@@ -25,11 +32,12 @@ internal static class Program
             switch (args[0].ToLowerInvariant())
             {
                 case "--restore-default" when args.Length >= 2:
-                    return RunSilent(() => DesktopIniService.RestoreDefault(args[1]));
+                    return RunSilent(() => { if (ConfirmSystemFolder(args[1])) DesktopIniService.RestoreDefault(args[1]); });
 
                 case "--change-icon" when args.Length >= 3:
                     return RunSilent(() =>
                     {
+                        if (!ConfirmSystemFolder(args[1])) return;
                         var info = DesktopIniService.Read(args[1]);
                         DesktopIniService.Apply(args[1], args[2],
                             info.InfoTip, info.LocalizedResourceName, info.Clsid);
@@ -65,12 +73,13 @@ internal static class Program
 
         // GUIDarkMode: SetPreferredAppMode(ForceDark) + HookOpenNcThemeData
         // scrollbar hook, before any form exists.
-        DarkMode.Initialize();
+        Theme.IsLight = SettingsStore.LightMode;
+        if (!Theme.IsLight) DarkMode.Initialize();
 
         // USkin Default theme (_Uskin_LoadDLL + _USkin_Init), before any
         // form and before visual styles. Silent CLI modes returned above,
         // so they stay unskinned like the original.
-        SkinManager.Initialize();
+        if (!Theme.IsLight) SkinManager.Initialize();
         ApplicationConfiguration.Initialize();
         IconFactory.EnsureBuiltInPacks();
         try
@@ -84,6 +93,32 @@ internal static class Program
         return 0;
     }
 
+
+
+    public static void LogException(Exception ex)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppInfo.DataPath);
+            string log = Path.Combine(AppInfo.DataPath, "app.log");
+            if (File.Exists(log) && new FileInfo(log).Length > 1_000_000)
+                File.Move(log, log + ".old", overwrite: true);
+            File.AppendAllText(log,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+        }
+        catch { }
+        try { MsgBox.Show(16, "Warning!", ex.Message, 0, null); } catch { }
+    }
+
+    private static bool ConfirmSystemFolder(string folder)
+    {
+        if (!DesktopIniService.IsSystemFolder(folder)) return true;
+        int answer = MsgBox.Show(52, "Warning!",
+            "This is a system folder:\n" + folder +
+            "\n\nChanging its icon settings can affect Windows. Continue?", 0, null);
+        return answer == 6;
+    }
+
     private static int RunSilent(Action action)
     {
         try
@@ -92,8 +127,17 @@ internal static class Program
             NativeMethods.RefreshShellIcons();
             return 0;
         }
-        catch
+        catch (Exception ex)
         {
+            // Never fail silently from the context menu: log + tell user.
+            try
+            {
+                Directory.CreateDirectory(AppInfo.DataPath);
+                File.AppendAllText(Path.Combine(AppInfo.DataPath, "error.log"),
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+            }
+            catch { }
+            try { MsgBox.Show(16, "Warning!", ex.Message, 10, null); } catch { }
             return 1;
         }
     }

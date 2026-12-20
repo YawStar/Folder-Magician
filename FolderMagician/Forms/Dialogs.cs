@@ -138,7 +138,7 @@ internal sealed class IconThemeEditorForm : DarkForm
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
 
-        _baseFolder = IconFactory.RenderDefaultFolder(256);
+        _baseFolder = IconFactory.RenderDefaultFolder(128);
 
         (_bright, _brightVal) = AddSlider("Brightness", 20, 0, 200, 100);
         (_sat, _satVal) = AddSlider("Saturation", 80, 0, 200, 100);
@@ -171,7 +171,7 @@ internal sealed class IconThemeEditorForm : DarkForm
         AcceptButton = ok;
         CancelButton = cancel;
 
-        _debounce = new System.Windows.Forms.Timer { Interval = 90 };
+        _debounce = new System.Windows.Forms.Timer { Interval = 30 };
         _debounce.Tick += (_, _) => { _debounce.Stop(); UpdatePreview(); };
         foreach (var bar in new[] { _bright, _sat, _hue })
             bar.ValueChanged += (_, _) =>
@@ -207,7 +207,7 @@ internal sealed class IconThemeEditorForm : DarkForm
         return (bar, val);
     }
 
-    private void UpdatePreview()
+    private async void UpdatePreview()
     {
         var old = _preview.Image;
         _preview.Image = IconFactory.Recolor(_baseFolder, _bright.Value, _sat.Value, _hue.Value);
@@ -241,6 +241,7 @@ internal sealed class TemplateChooserForm : DarkForm
     public string? ResultIconPath { get; private set; }
 
     private int _template;
+    private int _previewSeq;
     private Bitmap? _image;
     private readonly PictureBox _preview;
     private readonly LoadingSpinner _picLoading;
@@ -382,12 +383,16 @@ internal sealed class TemplateChooserForm : DarkForm
         Cursor = Cursors.Default;
     }
 
-    private void UpdatePreview()
+    private async void UpdatePreview()
     {
         var old = _preview.Image;
         if (_image != null)
         {
-            _preview.Image = IconFactory.RenderTemplate(_template, _image, 256);
+            var img = _image; int tpl = _template;
+            int seq = ++_previewSeq;
+            var rendered = await Task.Run(() => IconFactory.RenderTemplate(tpl, img, 256));
+            if (seq != _previewSeq) { rendered.Dispose(); return; } // stale
+            _preview.Image = rendered;
         }
         else if (AppAssets.TemplatePreview(_template) is { } original)
         {

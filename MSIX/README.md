@@ -15,7 +15,7 @@ Inno Setup က မလိုတော့တာ မဟုတ်ပါ — ဖြ�
    `Package/Identity/Name` နဲ့ `Package/Identity/Publisher`
    တန်ဖိုးအတိအကျကို ကူးထားပါ။
 3. `publish-selfcontained.bat` run ပါ (exe + RES ICONS ထွက်လာမယ်)။
-   `publish.bat` ရဲ့ exe က .NET 8 Desktop Runtime (x86) မရှိတဲ့ PC မှာ
+   `publish.bat` ရဲ့ exe က .NET 10 Desktop Runtime (x86) မရှိတဲ့ PC မှာ
    မပွင့်လို့ Store အတွက် သုံးလို့မရပါ — Store package က runtime ကို
    ကိုယ်တိုင် သယ်သွားရပါတယ်။ GitHub/Inno ဘက်ကတော့ 1.5MB exe
    အတိုင်း ဆက်သုံးပါတယ်။

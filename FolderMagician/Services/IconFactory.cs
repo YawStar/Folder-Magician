@@ -368,18 +368,32 @@ internal static class IconFactory
         var result = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppArgb);
         float bF = brightness / 100f, sF = saturation / 100f;
         float hueShift = hue - 180f;
-
-        for (int y = 0; y < src.Height; y++)
-        for (int x = 0; x < src.Width; x++)
+        var rect = new Rectangle(0, 0, src.Width, src.Height);
+        var srcData = src.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        var dstData = result.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+        try
         {
-            Color c = src.GetPixel(x, y);
-            if (c.A == 0) continue;
-            RgbToHsl(c, out float h, out float s, out float l);
-            h = (h + hueShift + 360f) % 360f;
-            s = Math.Clamp(s * sF, 0f, 1f);
-            l = Math.Clamp(l * bF, 0f, 1f);
-            Color n = HslToRgb(h, s, l);
-            result.SetPixel(x, y, Color.FromArgb(c.A, n.R, n.G, n.B));
+            int stride = srcData.Stride;
+            byte[] buffer = new byte[stride * src.Height];
+            System.Runtime.InteropServices.Marshal.Copy(srcData.Scan0, buffer, 0, buffer.Length);
+            for (int i = 0; i < buffer.Length; i += 4)
+            {
+                byte a = buffer[i + 3];
+                if (a == 0) continue;
+                var c = Color.FromArgb(a, buffer[i + 2], buffer[i + 1], buffer[i]);
+                RgbToHsl(c, out float h, out float sat, out float l);
+                h = (h + hueShift + 360f) % 360f;
+                sat = Math.Clamp(sat * sF, 0f, 1f);
+                l = Math.Clamp(l * bF, 0f, 1f);
+                Color n = HslToRgb(h, sat, l);
+                buffer[i] = n.B; buffer[i + 1] = n.G; buffer[i + 2] = n.R;
+            }
+            System.Runtime.InteropServices.Marshal.Copy(buffer, 0, dstData.Scan0, buffer.Length);
+        }
+        finally
+        {
+            src.UnlockBits(srcData);
+            result.UnlockBits(dstData);
         }
         return result;
     }

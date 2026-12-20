@@ -83,16 +83,11 @@ internal static class SkinManager
             // from an earlier patch is overwritten with the fresh copy.)
             // Store MSIX installs under WindowsApps (read-only): extract
             // straight to BINS instead of failing beside the exe first.
-            string enginePath = AppInfo.IsStorePackaged
-                ? Path.Combine(binsDir, "USkinDLL.dll")
-                : Path.Combine(exeDir, "USkinDLL.dll");
-            try { ExtractEngine(enginePath); }
-            catch (Exception ex)
-            {
-                Log($"Engine extract beside exe failed ({ex.Message}); using BINS.");
-                enginePath = Path.Combine(binsDir, "USkinDLL.dll");
-                ExtractEngine(enginePath);
-            }
+            // Always re-extract fresh from the embedded copy into BINS
+            // (never trust a pre-existing DLL, and do not write beside
+            // the exe - cleaner for AV/Store and read-only installs).
+            string enginePath = Path.Combine(binsDir, "USkinDLL.dll");
+            ExtractEngine(enginePath);
             Log($"Engine: {enginePath} ({new FileInfo(enginePath).Length} bytes)");
 
             // Skin: @ScriptDir\Default.dll (original name) or Default.msstyles,

@@ -5,9 +5,9 @@
 
 A modern, open-source Windows folder icon changer. Give any folder a custom icon, color, design, or template — plus a custom display name, InfoTip, and CLSID — directly from Explorer's right-click menu or the app itself.
 
-Originally written in AutoIt, now rewritten from scratch in **C# / .NET 8 WinForms** with the original dark UI, icons, and behavior faithfully preserved.
+Originally written in AutoIt, now rewritten from scratch in **C# / .NET 10 WinForms** with the original dark UI, icons, and behavior faithfully preserved.
 
-![Platform](https://img.shields.io/badge/platform-Windows%207--11-0078D6?logo=windows&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Windows%2010--11-0078D6?logo=windows&logoColor=white)
 [![Release](https://img.shields.io/github/v/release/YawStar/Folder-Magician?color=f0f0f0&labelColor=555555)](https://github.com/YawStar/Folder-Magician/releases)
 ![Language](https://img.shields.io/badge/language-C%23-239120?logo=csharp&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
@@ -51,7 +51,7 @@ Originally written in AutoIt, now rewritten from scratch in **C# / .NET 8 WinFor
 
 ### Explorer Context Menu
 * **Windows 11 Modern Menu:** Native `IExplorerCommand` shell extension with Color / Design / Personal submenus, each item with its own icon, grouped under **YawStar Folder Magician**.
-* **Classic Menu (Windows 7–10):** Registry-based menu with the same groups — no admin rights needed.
+* **Classic Menu (Windows 10):** Registry-based menu with the same groups — no admin rights needed.
 * Register/unregister either menu from inside the app; registering one automatically unregisters the other so entries never duplicate.
 
 ### Classic Look, Modern Engine
@@ -65,9 +65,15 @@ Originally written in AutoIt, now rewritten from scratch in **C# / .NET 8 WinFor
 
 ---
 
+## System Requirements
+
+* **Operating System:** Windows 10 (version 1809 or later) or Windows 11
+* **Runtime:** [.NET 10 Desktop Runtime (x86)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) — download and install it once if the app does not start
+* **Modern Context Menu (Windows 11):** Developer Mode enabled for the sparse-package registration (Settings > Privacy & security > For developers)
+
 ## Tech Stack & Versioning
 
-* **Language & UI:** C# / .NET 8 WinForms (x86, for the 32-bit USkin engine)
+* **Language & UI:** C# / .NET 10 WinForms (x86, for the 32-bit USkin engine)
 * **Shell Extension:** Native C++ `IExplorerCommand` DLL (x64) for the Windows 11 modern context menu
 * **Imaging:** GDI+ in-process icon generation, HSL recoloring, and template compositing
 * **Installer:** Inno Setup (per-user, no admin) + MSIX for Microsoft Store
@@ -80,7 +86,7 @@ build.bat        :: Debug build + run
 publish.bat      :: Release single-file exe (publish\ folder)
 ```
 
-Requires the .NET 8 SDK to build, and the .NET 8 Desktop Runtime (x86) to run the framework-dependent build.
+Requires the .NET 10 SDK to build, and the .NET 10 Desktop Runtime (x86) to run the framework-dependent build.
 
 ---
 

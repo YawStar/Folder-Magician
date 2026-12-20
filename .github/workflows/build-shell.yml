@@ -13,7 +13,7 @@ jobs:
           arch: x64
       - name: Build FolderMagicianShell.dll
         working-directory: ShellExtension
-        run: cl /LD /EHsc /O2 FolderMagicianShell.cpp /link /DEF:FolderMagicianShell.def ole32.lib shell32.lib shlwapi.lib
+        run: cl /LD /EHsc /O2 /MT FolderMagicianShell.cpp /link /DEF:FolderMagicianShell.def ole32.lib shell32.lib shlwapi.lib
       - uses: actions/upload-artifact@v4
         with:
           name: FolderMagicianShell

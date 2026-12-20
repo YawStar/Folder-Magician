@@ -1,6 +1,37 @@
 # YawStar Folder Magician Patch History
 
 Versioning: the app version is set in `FolderMagician/AppInfo.cs` and must match `FolderMagician.csproj`, `installer.iss` and `app.manifest` (make-release.ps1 checks this). Patches are delivered as `YawStar Folder Magician_Patch-XX.zip`, newest first.
+- Patch 130: shell DLL built with /MT (no VC++ Runtime needed), multi-select folders all processed, GetCanonicalName unique per command.
+- Patch 129: Menu opens directly above the Menu button (actual preferred height instead of fixed 270).
+- Patch 128: menu item reads "Dark Mode" while in Light Mode (and vice versa); Light Mode extra width reduced to +12.
+- Patch 127: Light Mode window slightly larger (+24x18) so title/bottom row are not clipped without the USkin frame.
+- Patch 126: Light Mode labels/inputs/buttons actually light (DarkMode.Apply skipped in light mode, light button gradient).
+- Patch 125: Light Mode toggle in Menu (saved in registry, applies on restart; light theme skips USkin/DarkMode and uses light owner-drawn colors).
+- Patch 124: remove Load Skin / Open Skin Log / GDI Magic Wand placeholder menu items; fix "not allow in here" and "exist.!" wording.
+- Patch 123: unique temp icon file per conversion/extraction (no ~Temp_Icon.ico race on fast successive drops).
+- Patch 122: template preview race guard (sequence token, stale renders discarded); atomic ini temp file uses a unique name.
+- Patch 121: Icon Theme Editor realtime preview faster - base folder at preview size 128 (was 256) and debounce 90ms -> 30ms.
+- Patch 120: Restore rollback, atomic ini write via temp file, unique icon name, InvariantCulture LastExecute, exception handlers first + UnobservedTaskException, app.log rotation at 1MB.
+- Patch 119: fix CS4033 - TemplateChooserForm.UpdatePreview marked async (Patch-118 marked the wrong UpdatePreview).
+- Patch 118: Recolor uses LockBits instead of GetPixel/SetPixel; template preview renders off the UI thread.
+- Patch 117: Apply rollback on failure (restore backup desktop.ini, remove icons installed by the failed attempt); Generator Time uses InvariantCulture.
+- Patch 116: single-instance pipe name now includes the user SID, so fast user switching no longer collides on a machine-wide pipe.
+- Patch 115: global exception handlers (ThreadException + UnhandledException) logging to %AppData%\YawStar\YawStar Folder Magician\app.log and showing the error; PickIconDlg path truncated to 259 chars instead of crashing over 260.
+- Patch 114: widen Choose (CPL, DLL, EXE, ICL, OCX) button to full group width and AutoSize the Don't show message checkbox so text is not clipped at 125% DPI.
+- Patch 113: DPI scaling - PerMonitorV2 + AutoScaleMode.Dpi (96dpi baseline) on DarkForm so 125%/150% layouts scale instead of clipping (user screenshot at 125%).
+- Patch 112: installer checks for .NET 10 Desktop Runtime (x86) and downloads/installs it (aka.ms link, quiet) when missing, with manual-install message on failure.
+- Patch 111: modern-menu registration rollback (classic menu restored if Register fails), PowerShell 60s timeout with kill, 64-bit PowerShell via Sysnative from the x86 app. Note: unsigned sparse package still needs Developer Mode; normal users get the modern menu via the signed Store MSIX.
+- Patch 110: update hardening - setupUrl Uri-normalized before prefix check (.. cannot escape), Authenticode WinVerifyTrust check added (RequireValidSignature flag, flip to true once releases are code-signed via SignPath/Azure Trusted Signing; SHA-256 alone only detects corruption).
+- Patch 109: DLL load hardening - HookOpenNcThemeData.dll always re-extracted from embedded copy and SHA-256 verified before LoadLibrary (pre-existing BINS file never trusted); USkin engine always re-extracted into BINS instead of beside the exe.
+- Patch 108: remove explicit System.Text.Encoding.CodePages PackageReference (NU1510 - .NET 10 provides it automatically); CodePagesEncodingProvider usage unchanged.
+- Patch 107: context-menu errors no longer silent - RunSilent logs to %AppData%\YawStar\YawStar Folder Magician\error.log and shows the error (10s); Apply throws when the requested icon file does not exist instead of keeping the current icon.
+- Patch 106: fix ANSI desktop.ini decoding - Encoding.Default is UTF-8 on .NET Core; now CodePagesEncodingProvider + Encoding.GetEncoding(0) (system ANSI code page), package System.Text.Encoding.CodePages 8.0.0 added.
+- Patch 105: close Patch-104 gaps - backup before any shell call in Apply; Restore shell-clear after ini rewrite so foreign keys survive; system-folder check shared (subfolders + ProgramData) and enforced with confirmation on context-menu CLI routes too.
+- Patch 104: gentler desktop.ini handling - backup to desktop.ini.yawstar.bak before Apply/Restore; Apply preserves foreign [.ShellClassInfo] keys (e.g. ConfirmFileOp); Restore removes only our keys/Generator, deletes desktop.ini only when nothing remains and clears ReadOnly only then; drive root / Windows / Program Files / System folders ask for confirmation first.
+- Patch 103: fix .NET 10 build error WFO1000 - DesignerSerializationVisibility.Hidden on DarkButton.Selected and ModeButton.Mode in Theme.cs (new WinForms designer-serialization rule since .NET 9).
+- Patch 102: "Don't show message" now hides only the success (Done) message; Warn() errors always show, so a failed Apply/Restore is never silent.
+- Patch 101: Windows 10/11 only (user decision; .NET 10 does not run on Windows 7/8 anyway) - menu items renamed Register/Unregister Classic Menu (Win 10), installer MinVersion=10.0.17763, README platform badge Windows 10-11.
+- Patch 100: upgraded .NET 8 -> .NET 10 LTS (net10.0-windows; .NET 8 and 9 reached end of support 10 Nov 2026, .NET 10 supported to Nov 2028). CI dotnet-version, README, MSIX and build/publish scripts updated; users need the .NET 10 Desktop Runtime (x86).
 - Patch 99: README rewritten in the YawStar U-Tube Downloader style (centered icon, badges, screenshots table, Key Features, Tech Stack, Project Structure, Contributing/Support/Credits/License); .github/images/app_icon.png and screenshots/Main.png added, Color.png/Templates.png placeholders to fill.
 - Patch 98: darker theme matching the AutoIt original (sampled from user's side-by-side screenshot): background #2E2E2E -> #202020 (original GUIDarkMode), panel #262626, input #2B2B2B, border #454545, button gradient darkened.
 - Patch 97: InfoTip / Folder Name / CLSID-only changes refresh immediately too - Apply bumps the folder timestamp and the shell notify adds SHCNE_RENAMEFOLDER (same old/new path) to force Explorer to re-read desktop.ini display name, instead of waiting for the next icon change.

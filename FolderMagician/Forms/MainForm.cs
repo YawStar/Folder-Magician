@@ -51,7 +51,7 @@ internal sealed class MainForm : DarkForm
         // Caption starts empty and types itself in on Shown,
         // like _GUIEnhanceAnimateTitle($frm_Main, $App_Name)
         Text = "";
-        ClientSize = new Size(AppInfo.AppWidth, AppInfo.AppHeight);
+        ClientSize = Theme.IsLight ? new Size(AppInfo.AppWidth + 12, AppInfo.AppHeight + 18) : new Size(AppInfo.AppWidth, AppInfo.AppHeight);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         AllowDrop = true;
@@ -164,8 +164,8 @@ internal sealed class MainForm : DarkForm
         var btnChooseRes = new DarkButton
         {
             Text = "Choose (CPL, DLL, EXE, ICL, OCX)",
-            Location = new Point(24, 67),
-            Size = new Size(203, 28),
+            Location = new Point(8, 67),
+            Size = new Size(233, 28),
             Font = Theme.UiFont(9f),
         };
         btnChooseRes.Click += (_, _) => ChooseSystemResource();
@@ -231,7 +231,7 @@ internal sealed class MainForm : DarkForm
         {
             Text = "Don't show message",
             Location = new Point(80, 312),
-            Size = new Size(160, 20),
+            AutoSize = true,
             ForeColor = Theme.Text,
             Font = Theme.UiFont(9.5f),
             Checked = SettingsStore.NoMsg,
@@ -259,7 +259,11 @@ internal sealed class MainForm : DarkForm
         Controls.Add(btnAbout);
 
         var btnMenu = new DarkButton { Text = "Menu", Location = new Point(212, 395), Size = new Size(90, 33) };
-        btnMenu.Click += (_, _) => BuildMenu().Show(btnMenu, new Point(0, -BuildMenuHeight));
+        btnMenu.Click += (_, _) =>
+        {
+            var menu = BuildMenu();
+            menu.Show(btnMenu, new Point(0, -menu.PreferredSize.Height));
+        };
         Controls.Add(btnMenu);
 
         var btnApply = new DarkButton { Text = "Apply", Location = new Point(305, 395), Size = new Size(90, 33) };
@@ -479,16 +483,26 @@ internal sealed class MainForm : DarkForm
         }
         if (!Directory.Exists(folder))
         {
-            Warn("The selected folder does not exist.!\nPlease choose one and try again.");
+            Warn("The selected folder does not exist.\nPlease choose one and try again.");
             Flash(_txtFolder);
             return null;
+        }
+        if (DesktopIniService.IsSystemFolder(folder))
+        {
+            int answer = MsgBox.Show(52, "Warning!",
+                "This is a system folder:\n" + folder +
+                "\n\nChanging its icon settings can affect Windows. Continue?",
+                0, this);
+            if (answer != 6) return null; // not Yes
         }
         return folder;
     }
 
+
+
     private void Warn(string message)
     {
-        if (_chkNoMsg.Checked) return;
+        // Errors always show; "Don't show message" only hides Done.
         MsgBox.Show(16, "Warning!", message, 0, this); // _MsgBox(16, ...)
     }
 
@@ -563,17 +577,14 @@ internal sealed class MainForm : DarkForm
         try
         {
             GuiBusy();
-            await Task.Run(() =>
-            {
-                if (File.Exists(AppInfo.TempIcon)) File.Delete(AppInfo.TempIcon);
-                IconFactory.ImageToIco(path, AppInfo.TempIcon);
-            });
+            string tempIcon = AppInfo.NewTempIcon();
+            await Task.Run(() => IconFactory.ImageToIco(path, tempIcon));
             _txtCustomImage.Text = path;
             _txtCustomIcon.Text = "";
-            _selectedIconPath = AppInfo.TempIcon;
+            _selectedIconPath = tempIcon;
             ClearTileSelection();
             SettingsStore.LastChoosedImage = path;
-            SetPreview(IconFactory.LoadIconBitmap(AppInfo.TempIcon));
+            SetPreview(IconFactory.LoadIconBitmap(tempIcon));
         }
         catch (Exception ex)
         {
@@ -646,16 +657,17 @@ internal sealed class MainForm : DarkForm
         try
         {
             Cursor = Cursors.WaitCursor;
-            if (!IconFactory.ExtractToIco(pickedFile, index, AppInfo.TempIcon))
+            string tempIcon = AppInfo.NewTempIcon();
+            if (!IconFactory.ExtractToIco(pickedFile, index, tempIcon))
             {
                 Warn("Could not extract that icon.");
                 return;
             }
             _txtCustomIcon.Text = $"{pickedFile},{index}";
             _txtCustomImage.Text = "";
-            _selectedIconPath = AppInfo.TempIcon;
+            _selectedIconPath = tempIcon;
             ClearTileSelection();
-            SetPreview(IconFactory.LoadIconBitmap(AppInfo.TempIcon));
+            SetPreview(IconFactory.LoadIconBitmap(tempIcon));
             SwitchMode(0);
         }
         finally { Cursor = Cursors.Default; }
@@ -731,7 +743,7 @@ internal sealed class MainForm : DarkForm
                 DesktopIniService.Apply(folder, iconPath, infoTip, folderName, clsid));
             SettingsStore.LastChoosedFolder = folder;
             SettingsStore.LastApplyFolder = folder;
-            if (_selectedIconPath != null && _selectedIconPath != AppInfo.TempIcon)
+            if (_selectedIconPath != null && !_selectedIconPath.Contains("~Temp_Icon"))
                 SettingsStore.LastChoosedIcon = _selectedIconPath;
 
             _selectedIconPath = null;
@@ -822,7 +834,7 @@ internal sealed class MainForm : DarkForm
         var explorerMenu = new ToolStripMenuItem("Explorer Context Menu");
         // Only one menu at a time: registering one unregisters the
         // other first, or the classic menu shows two entries.
-        var install = new ToolStripMenuItem("Register Classic Menu (Win 7 to 10)");
+        var install = new ToolStripMenuItem("Register Classic Menu (Win 10)");
         // Original: _GUI_Busy() + Sleep(500) around install/uninstall
         install.Click += async (_, _) =>
         {
@@ -838,7 +850,7 @@ internal sealed class MainForm : DarkForm
             catch (Exception ex) { Warn("An error occurred while registering the classic menu\n\n" + ex.Message); }
             finally { _menuOpRunning = false; GuiReady(); }
         };
-        var uninstall = new ToolStripMenuItem("Unregister Classic Menu (Win 7 to 10)");
+        var uninstall = new ToolStripMenuItem("Unregister Classic Menu (Win 10)");
         uninstall.Click += async (_, _) =>
         {
             if (!TryBeginMenuOp()) return;
@@ -866,8 +878,16 @@ internal sealed class MainForm : DarkForm
                 // removing the classic menu, or a known failure
                 // leaves no menu at all.
                 await Task.Run(ShellRegistrationService.EnsureCanRegister);
+                bool classicWasInstalled = ContextMenuService.IsInstalled;
                 await Task.Run(ContextMenuService.Uninstall);
-                await Task.Run(ShellRegistrationService.Register);
+                try { await Task.Run(ShellRegistrationService.Register); }
+                catch
+                {
+                    // Rollback: never leave the user with no menu.
+                    if (classicWasInstalled)
+                        try { await Task.Run(ContextMenuService.Install); } catch { }
+                    throw;
+                }
                 Done("Modern menu was successfully registered.\n\nRestart Explorer if it does not appear yet.");
             }
             catch (Exception ex) { Warn("An error occurred while registering the modern menu\n\n" + ex.Message); }
@@ -915,58 +935,13 @@ internal sealed class MainForm : DarkForm
         menu.Items.Add(clsidItem);
         menu.Items.Add(new ToolStripSeparator());
 
-        // USkin theme switching (_USkin_LoadSkin), like SampleControls.au3
-        var loadSkin = new ToolStripMenuItem("Load Skin (.msstyles)...");
-        loadSkin.Click += (_, _) =>
+        var lightMode = new ToolStripMenuItem(Theme.IsLight ? "Dark Mode" : "Light Mode") { Checked = Theme.IsLight, CheckOnClick = true };
+        lightMode.Click += (_, _) =>
         {
-            if (!SkinManager.Active)
-            {
-                Warn("USkin theme engine is not active.\n\n" +
-                     "Diagnostics log:\n" + SkinManager.LogPath);
-                return;
-            }
-            using var dlg = new OpenFileDialog
-            {
-                Title = "Choose Skin file",
-                Filter = "Microsoft Style Skin (*.msstyles)|*.msstyles",
-            };
-            if (dlg.ShowDialog(this) == DialogResult.OK)
-            {
-                if (!SkinManager.LoadSkin(dlg.FileName))
-                    Warn("Failed to load that skin.");
-                Invalidate(true);
-            }
+            SettingsStore.LightMode = lightMode.Checked;
+            MsgBox.Show(64, "Done", "Please restart YawStar Folder Magician to apply the theme.", 0, this);
         };
-        menu.Items.Add(loadSkin);
-
-        var defaultSkin = new ToolStripMenuItem("Restore Default Skin");
-        defaultSkin.Click += (_, _) =>
-        {
-            if (SkinManager.Active && SkinManager.RestoreDefaultSkin())
-                Invalidate(true);
-        };
-        menu.Items.Add(defaultSkin);
-
-        var skinLog = new ToolStripMenuItem("Open Skin Log");
-        skinLog.Click += (_, _) =>
-        {
-            try
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = SkinManager.LogPath,
-                    UseShellExecute = true,
-                });
-            }
-            catch { Warn("No skin log yet."); }
-        };
-        menu.Items.Add(skinLog);
-        menu.Items.Add(new ToolStripSeparator());
-
-        var magicWand = new ToolStripMenuItem("GDI Magic Wand [ Comming soon! ]");
-        magicWand.Click += (_, _) =>
-            MsgBox.Show(32, "Info", "This function is under the construction..", 0, this);
-        menu.Items.Add(magicWand);
+        menu.Items.Add(lightMode);
 
         foreach (ToolStripItem item in menu.Items) StyleMenuItem(item);
         return menu;
@@ -1019,13 +994,13 @@ internal sealed class MainForm : DarkForm
 
         if (overCustomIcon)
         {
-            if (Directory.Exists(path)) Warn("Folders are not allow in here.\nPlease drag only \"File\"");
+            if (Directory.Exists(path)) Warn("Folders are not allowed here.\nPlease drag only \"File\"");
             else TrySelectIconFile(path);
             return;
         }
         if (overCustomImage)
         {
-            if (Directory.Exists(path)) Warn("Folders are not allow in here.\nPlease drag only \"File\"");
+            if (Directory.Exists(path)) Warn("Folders are not allowed here.\nPlease drag only \"File\"");
             else _ = TrySelectImageFileAsync(path);
             return;
         }
@@ -1047,7 +1022,7 @@ internal sealed class MainForm : DarkForm
         }
         else
         {
-            Warn("Files are not allow in here.\nPlease drag only \"Folder\".");
+            Warn("Files are not allowed here.\nPlease drag only \"Folder\".");
         }
     }
 

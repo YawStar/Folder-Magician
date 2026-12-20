@@ -1,8 +1,8 @@
 @echo off
 rem Release single-file exe -> publish\YawStar Folder Magician.exe  (~1.5 MB)
 rem Framework-dependent (like Patch-01/02): the target PC needs the
-rem .NET 8 Desktop Runtime (x86) installed once:
-rem   https://dotnet.microsoft.com/download/dotnet/8.0
+rem .NET 10 Desktop Runtime (x86) installed once:
+rem   https://dotnet.microsoft.com/download/dotnet/10.0
 rem win-x86 because USkinDLL.dll (theme engine) is 32-bit only.
 rem For a PC without the runtime, use publish-selfcontained.bat instead
 rem (exe ~140 MB because it bundles the whole .NET runtime).

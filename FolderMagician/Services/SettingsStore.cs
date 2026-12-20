@@ -39,13 +39,14 @@ internal static class SettingsStore
     public static string LastChoosedRes    { get => Get("LastChoosedRes");    set => Set("LastChoosedRes", value); }
     public static string LastChoosedImage  { get => Get("lastChoosedImage");  set => Set("lastChoosedImage", value); }
     public static string LastApplyFolder   { get => Get("LastApplyFolder");   set => Set("LastApplyFolder", value); }
+    public static bool LightMode           { get => Get("LightMode") == "1"; set => Set("LightMode", value ? "1" : "0"); }
     public static bool NoMsg               { get => Get("NoMsg") == "1";      set => Set("NoMsg", value ? "1" : "0"); }
 
     /// <summary>Stamped on every launch, like the AutoIt "Write Registry Values" region.</summary>
     public static void StampLaunch()
     {
         Set("ExePath", Application.ExecutablePath);
-        Set("LastExecute", DateTime.Now.ToString("HH:mm:ss_dd-MM-yyyy"));
+        Set("LastExecute", DateTime.Now.ToString("HH:mm:ss_dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture));
         Set("Version", AppInfo.Version);
         Set("Home Page", AppInfo.AppHomePage);
         Set("ReleaseDate", AppInfo.ReleaseDate);

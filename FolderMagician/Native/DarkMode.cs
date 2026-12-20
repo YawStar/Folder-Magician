@@ -167,15 +167,22 @@ internal static class DarkMode
             Directory.CreateDirectory(bins);
             string dllPath = Path.Combine(bins, "HookOpenNcThemeData.dll");
 
-            if (!File.Exists(dllPath) || new FileInfo(dllPath).Length == 0)
-            {
-                using Stream? stream = Assembly.GetExecutingAssembly()
-                    .GetManifestResourceStream("YawStar.FolderMagician.HookOpenNcThemeData.dll.gz");
-                if (stream == null) return;
-                using var gzip = new GZipStream(stream, CompressionMode.Decompress);
-                using var file = File.Create(dllPath);
-                gzip.CopyTo(file);
-            }
+            // Always re-extract from the embedded copy and verify SHA-256
+            // before loading: a pre-existing file in BINS is never trusted
+            // (same-user malware could have replaced it).
+            using Stream? stream = Assembly.GetExecutingAssembly()
+                .GetManifestResourceStream("YawStar.FolderMagician.HookOpenNcThemeData.dll.gz");
+            if (stream == null) return;
+            using var gzip = new GZipStream(stream, CompressionMode.Decompress);
+            using var ms = new MemoryStream();
+            gzip.CopyTo(ms);
+            byte[] bytes = ms.ToArray();
+            File.WriteAllBytes(dllPath, bytes);
+            string expected = Convert.ToHexString(
+                System.Security.Cryptography.SHA256.HashData(bytes));
+            string actual = Convert.ToHexString(
+                System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dllPath)));
+            if (!expected.Equals(actual, StringComparison.OrdinalIgnoreCase)) return;
 
             _hookDll = LoadLibraryW(dllPath); // DllOpen("HookOpenNcThemeData.dll")
         }

@@ -7,7 +7,7 @@ where cl >nul 2>nul || (
   echo cl.exe not found. Open "x64 Native Tools Command Prompt for VS" and run again.
   pause & exit /b 1
 )
-cl /LD /EHsc /O2 FolderMagicianShell.cpp /link /DEF:FolderMagicianShell.def ole32.lib shell32.lib shlwapi.lib
+cl /LD /EHsc /O2 /MT FolderMagicianShell.cpp /link /DEF:FolderMagicianShell.def ole32.lib shell32.lib shlwapi.lib
 if errorlevel 1 ( echo Build failed. & pause & exit /b 1 )
 echo.
 echo Done: %~dp0FolderMagicianShell.dll

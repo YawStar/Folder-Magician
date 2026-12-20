@@ -60,6 +60,8 @@ internal static class AppInfo
     public static string TempPath => Path.Combine(DataPath, "TEMP");
 
     public static string TempIcon => Path.Combine(TempPath, "~Temp_Icon.ico");          // $TEMP_ICON
+    public static string NewTempIcon() =>
+        Path.Combine(TempPath, "~Temp_Icon_" + Guid.NewGuid().ToString("N") + ".ico");
     public static string TempTemplate => Path.Combine(TempPath, "~Temp_Template.ico");  // $TEMP_Template
 
     /// <summary>

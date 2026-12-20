@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 
@@ -9,12 +10,13 @@ namespace YawStar.FolderMagician;
 /// </summary>
 internal static class Theme
 {
-    public static readonly Color Background = Color.FromArgb(0x20, 0x20, 0x20); // original GUIDarkMode 0x202020
-    public static readonly Color Panel = Color.FromArgb(0x26, 0x26, 0x26);
-    public static readonly Color Border = Color.FromArgb(0x45, 0x45, 0x45);
-    public static readonly Color Text = Color.White;
-    public static readonly Color MutedText = Color.FromArgb(0xC8, 0xC8, 0xC8);
-    public static readonly Color InputBack = Color.FromArgb(0x2B, 0x2B, 0x2B);
+    public static bool IsLight { get; set; }
+    public static Color Background => IsLight ? Color.FromArgb(0xF3,0xF3,0xF3) : Color.FromArgb(0x20, 0x20, 0x20);
+    public static Color Panel => IsLight ? Color.White : Color.FromArgb(0x26, 0x26, 0x26);
+    public static Color Border => IsLight ? Color.FromArgb(0xC8,0xC8,0xC8) : Color.FromArgb(0x45, 0x45, 0x45);
+    public static Color Text => IsLight ? Color.FromArgb(0x1A,0x1A,0x1A) : Color.White;
+    public static Color MutedText => IsLight ? Color.FromArgb(0x55,0x55,0x55) : Color.FromArgb(0xC8, 0xC8, 0xC8);
+    public static Color InputBack => IsLight ? Color.White : Color.FromArgb(0x2B, 0x2B, 0x2B);
     public static readonly Color Accent = Color.FromArgb(0x00, 0xE5, 0xEE); // title cyan
 
     public static Font UiFont(float size = 9.75f, FontStyle style = FontStyle.Regular) =>
@@ -52,7 +54,7 @@ internal static class Theme
         };
         // GUIDarkMode 'Edit' colours (CFD theme is applied in DarkMode)
         box.BackColor = Theme.InputBack;
-        box.ForeColor = Color.FromArgb(0xE0, 0xE0, 0xE0);
+        box.ForeColor = Theme.Text;
         box.BorderStyle = BorderStyle.FixedSingle;
         return box;
     }
@@ -169,6 +171,7 @@ internal sealed class DarkGroupBox : GroupBox
 /// <summary>Dark gradient button with hover/pressed/selected states.</summary>
 internal class DarkButton : Button
 {
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool Selected { get; set; }
     private bool _hover, _down;
 
@@ -200,10 +203,12 @@ internal class DarkButton : Button
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
 
-        Color top = _down ? Color.FromArgb(0x1E, 0x1E, 0x1E)
+        Color top = Theme.IsLight ? (_hover ? Color.White : Color.FromArgb(0xF5,0xF5,0xF5))
+                  : _down ? Color.FromArgb(0x1E, 0x1E, 0x1E)
                   : _hover ? Color.FromArgb(0x4A, 0x4A, 0x4A)
                   : Color.FromArgb(0x3A, 0x3A, 0x3A);
-        Color bottom = _down ? Color.FromArgb(0x2A, 0x2A, 0x2A)
+        Color bottom = Theme.IsLight ? Color.FromArgb(0xE4,0xE4,0xE4)
+                     : _down ? Color.FromArgb(0x2A, 0x2A, 0x2A)
                      : _hover ? Color.FromArgb(0x34, 0x34, 0x34)
                      : Color.FromArgb(0x26, 0x26, 0x26);
 
@@ -233,6 +238,7 @@ internal class DarkButton : Button
 /// <summary>Left-hand mode buttons (Custom / Color / Design / Personal) with drawn glyphs.</summary>
 internal sealed class ModeButton : DarkButton
 {
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int Mode { get; set; } // 0 Custom, 1 Color, 2 Design, 3 Personal
 
     protected override void PaintContent(Graphics g)
@@ -466,6 +472,8 @@ internal class DarkForm : Form
 {
     public DarkForm()
     {
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleDimensions = new SizeF(96F, 96F);
         BackColor = Theme.Background;
         ForeColor = Theme.Text;
         Font = Theme.UiFont();
@@ -476,6 +484,6 @@ internal class DarkForm : Form
     {
         base.OnLoad(e);
         // _GUISetDarkTheme($frm) + _GUICtrlAllSetDarkTheme($frm)
-        DarkMode.Apply(this);
+        if (!Theme.IsLight) DarkMode.Apply(this);
     }
 }

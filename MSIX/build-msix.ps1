@@ -4,7 +4,7 @@
 #   1. publish-selfcontained.bat
 #                             -> publish-selfcontained\...exe + RES ICONS
 #      (NOT publish.bat: that exe is framework-dependent, so on a Store
-#      user's PC without the .NET 8 Desktop Runtime (x86) it will not
+#      user's PC without the .NET 10 Desktop Runtime (x86) it will not
 #      start at all. The Store package must carry its own runtime.
 #      GitHub/Inno keeps the small framework-dependent exe.)
 #   2. ShellExtension\build-shell.bat (x64 VS prompt)

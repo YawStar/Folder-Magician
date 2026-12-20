@@ -281,7 +281,7 @@ internal static class NativeMethods
         if (proc == IntPtr.Zero) return null;
 
         var pickIconDlg = Marshal.GetDelegateForFunctionPointer<PickIconDlgDelegate>(proc);
-        var sb = new StringBuilder(startFile, 260);
+        var sb = new StringBuilder(startFile.Length > 259 ? startFile[..259] : startFile, 260);
         int index = startIndex;
         bool ok = pickIconDlg(owner, sb, sb.Capacity, ref index);
         return ok ? (sb.ToString(), index) : null;

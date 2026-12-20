@@ -8,6 +8,7 @@
 #include <shobjidl.h>
 #include <shlwapi.h>
 #include <string>
+#include <vector>
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "shlwapi.lib")
@@ -36,6 +37,20 @@ static void Run(const std::wstring& args) {
     std::wstring exe = ExeDir() + L"\\YawStar Folder Magician.exe";
     ShellExecuteW(nullptr, L"open", exe.c_str(), args.c_str(),
                   ExeDir().c_str(), SW_SHOWNORMAL);
+}
+static std::vector<std::wstring> AllPaths(IShellItemArray* items) {
+    std::vector<std::wstring> out;
+    if (!items) return out;
+    DWORD count = 0; items->GetCount(&count);
+    for (DWORD i = 0; i < count; i++) {
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(items->GetItemAt(i, &item)) && item) {
+            LPWSTR p = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &p)) && p) { out.push_back(p); CoTaskMemFree(p); }
+            item->Release();
+        }
+    }
+    return out;
 }
 static std::wstring FirstPath(IShellItemArray* items) {
     if (!items) return L"";
@@ -109,14 +124,13 @@ public:
         *tip = nullptr; return E_NOTIMPL;
     }
     IFACEMETHODIMP GetCanonicalName(GUID* guid) override {
-        *guid = kClsids[0]; return S_OK;
+        *guid = kClsids[verb_]; guid->Data4[7] ^= (BYTE)(kind_ * 16 + index_ + group_); return S_OK;
     }
     IFACEMETHODIMP GetState(IShellItemArray*, BOOL, EXPCMDSTATE* state) override {
         *state = ECS_ENABLED; return S_OK;
     }
     IFACEMETHODIMP Invoke(IShellItemArray* items, IBindCtx*) override {
-        std::wstring folder = FirstPath(items);
-        if (folder.empty()) return S_OK;
+        for (auto& folder : AllPaths(items)) {
         if (kind_ == NODE_LEAF) {
             wchar_t num[8]; swprintf_s(num, L"%02d", index_);
             std::wstring icon = ExeDir() + L"\\RES ICONS\\" +
@@ -126,6 +140,8 @@ public:
             Run(L"--restore-default \"" + folder + L"\"");
         } else if (kind_ == NODE_OPEN) {
             Run(L"--select-folder \"" + folder + L"\"");
+            break; // open only first
+        }
         }
         return S_OK;
     }

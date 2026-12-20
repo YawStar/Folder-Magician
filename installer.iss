@@ -14,6 +14,7 @@
 AppId={{8E4A2C10-9B3F-4E5A-A1C2-595757535441}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+MinVersion=10.0.17763
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
@@ -96,4 +97,72 @@ Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: Shoul
 function ShouldRelaunch: Boolean;
 begin
   Result := WizardSilent and (ExpandConstant('{param:RELAUNCH|0}') = '1');
+end;
+
+{ .NET 10 Desktop Runtime (x86) check: the framework-dependent exe
+  will not start without it, and Windows does not ship it. }
+function IsDotNet10DesktopX86Installed: Boolean;
+var
+  FindRec: TFindRec;
+  Base: String;
+begin
+  Result := False;
+  Base := ExpandConstant('{commonpf32}\dotnet\shared\Microsoft.WindowsDesktop.App\');
+  if FindFirst(Base + '10.*', FindRec) then
+  begin
+    Result := True;
+    FindClose(FindRec);
+  end;
+end;
+
+var
+  DownloadPage: TDownloadWizardPage;
+
+function OnDownloadProgress(const Url, FileName: String;
+  const Progress, ProgressMax: Int64): Boolean;
+begin
+  if ProgressMax <> 0 then
+    Log(Format('Downloading %s: %d of %d bytes', [FileName, Progress, ProgressMax]));
+  Result := True;
+end;
+
+procedure InitializeWizard;
+begin
+  DownloadPage := CreateDownloadPage(
+    'Downloading .NET 10 Desktop Runtime',
+    'YawStar Folder Magician needs the .NET 10 Desktop Runtime (x86).',
+    @OnDownloadProgress);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := True;
+  if (CurPageID = wpReady) and not IsDotNet10DesktopX86Installed then
+  begin
+    DownloadPage.Clear;
+    DownloadPage.Add(
+      'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x86.exe',
+      'windowsdesktop-runtime-win-x86.exe', '');
+    DownloadPage.Show;
+    try
+      try
+        DownloadPage.Download;
+        if not Exec(ExpandConstant('{tmp}\windowsdesktop-runtime-win-x86.exe'),
+          '/install /quiet /norestart', '', SW_SHOW,
+          ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+          MsgBox('The .NET 10 Desktop Runtime could not be installed.' + #13#10 +
+            'Please install it manually from https://dotnet.microsoft.com/download/dotnet/10.0',
+            mbError, MB_OK);
+      except
+        MsgBox('Downloading the .NET 10 Desktop Runtime failed:' + #13#10 +
+          GetExceptionMessage + #13#10 +
+          'Please install it manually from https://dotnet.microsoft.com/download/dotnet/10.0',
+          mbError, MB_OK);
+      end;
+    finally
+      DownloadPage.Hide;
+    end;
+  end;
 end;

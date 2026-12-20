@@ -159,8 +159,53 @@ internal static class DesktopIniService
     public static string? Apply(string folder, string? iconSourcePath,
                              string infoTip, string folderName, string clsid)
     {
+        // Atomic-ish: on any failure mid-Apply, restore the backup ini
+        // and remove icons installed by this attempt.
+        string ini = IniPath(folder);
+        bool hadIni = File.Exists(ini);
+        var beforeIcons = Directory.Exists(folder)
+            ? Directory.GetFiles(folder, "YSFolderIcon_*.ico").ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>();
+        try
+        {
+            return ApplyCore(folder, iconSourcePath, infoTip, folderName, clsid);
+        }
+        catch
+        {
+            try
+            {
+                string bak = ini + ".yawstar.bak";
+                if (hadIni && File.Exists(bak))
+                {
+                    if (File.Exists(ini)) File.SetAttributes(ini, FileAttributes.Normal);
+                    File.Copy(bak, ini, overwrite: true);
+                    File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System);
+                }
+                else if (!hadIni && File.Exists(ini))
+                {
+                    File.SetAttributes(ini, FileAttributes.Normal);
+                    File.Delete(ini);
+                }
+                foreach (string f in Directory.GetFiles(folder, "YSFolderIcon_*.ico"))
+                    if (!beforeIcons.Contains(f))
+                    {
+                        File.SetAttributes(f, FileAttributes.Normal);
+                        File.Delete(f);
+                    }
+                NativeMethods.RefreshShellIcons(folder);
+            }
+            catch { /* rollback best-effort; original error wins */ }
+            throw;
+        }
+    }
+
+    private static string? ApplyCore(string folder, string? iconSourcePath,
+                             string infoTip, string folderName, string clsid)
+    {
         if (!Directory.Exists(folder))
             throw new DirectoryNotFoundException("The selected folder does not exist.");
+        if (!string.IsNullOrEmpty(iconSourcePath) && !File.Exists(iconSourcePath))
+            throw new FileNotFoundException("The icon file does not exist:\n" + iconSourcePath, iconSourcePath);
 
         var existing = Read(folder);
         string? iconResource = null;
@@ -170,7 +215,9 @@ internal static class DesktopIniService
         string? installedIconName = null;
         if (!string.IsNullOrEmpty(iconSourcePath) && File.Exists(iconSourcePath))
         {
-            string iconName = $"YSFolderIcon_{Random.Shared.Next(10000, 90001)}.ico";
+            string iconName;
+            do { iconName = $"YSFolderIcon_{Random.Shared.Next(10000, 90001)}.ico"; }
+            while (File.Exists(Path.Combine(folder, iconName)));
             string dest = Path.Combine(folder, iconName);
             File.Copy(iconSourcePath, dest, overwrite: true);
             File.SetAttributes(dest, FileAttributes.Hidden | FileAttributes.System); // "+SH"
@@ -189,6 +236,7 @@ internal static class DesktopIniService
 
         // Preserve unrelated sections/keys already in desktop.ini
         var kept = new List<string>();
+        var keptShell = new List<string>();
         string ini = IniPath(folder);
         if (File.Exists(ini))
         {
@@ -199,15 +247,24 @@ internal static class DesktopIniService
                 if (line.StartsWith('[') && line.EndsWith(']'))
                 {
                     section = line[1..^1].Trim();
-                    if (section.Equals(".ShellClassInfo", StringComparison.OrdinalIgnoreCase) ||
-                        section.Equals("Generator", StringComparison.OrdinalIgnoreCase))
+                    if (section.Equals("Generator", StringComparison.OrdinalIgnoreCase))
                         continue;
+                    if (section.Equals(".ShellClassInfo", StringComparison.OrdinalIgnoreCase) ||
+                        section.Equals("ShellClassInfo", StringComparison.OrdinalIgnoreCase))
+                        continue; // header rewritten below; foreign keys kept
                     kept.Add(raw);
                 }
-                else if (section.Equals(".ShellClassInfo", StringComparison.OrdinalIgnoreCase) ||
-                         section.Equals("Generator", StringComparison.OrdinalIgnoreCase))
+                else if (section.Equals("Generator", StringComparison.OrdinalIgnoreCase))
                 {
                     continue; // rewritten below
+                }
+                else if (section.Equals(".ShellClassInfo", StringComparison.OrdinalIgnoreCase) ||
+                         section.Equals("ShellClassInfo", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Keep keys we do not own (e.g. ConfirmFileOp written
+                    // by Windows/other tools); drop only our own keys.
+                    string key = line.Split('=')[0].Trim();
+                    if (!IsOurKey(key)) keptShell.Add(raw);
                 }
                 else if (line.Length > 0) kept.Add(raw);
             }
@@ -216,13 +273,14 @@ internal static class DesktopIniService
         var sb = new StringBuilder();
         foreach (string line in kept) sb.AppendLine(line);
         sb.AppendLine("[.ShellClassInfo]");
+        foreach (string line in keptShell) sb.AppendLine(line);
         if (iconResource != null) sb.AppendLine($"IconResource={iconResource}");
         if (!string.IsNullOrEmpty(infoTip)) sb.AppendLine($"InfoTip={infoTip}");
         if (!string.IsNullOrEmpty(folderName)) sb.AppendLine($"LocalizedResourceName={folderName}");
         if (!string.IsNullOrEmpty(clsid)) sb.AppendLine($"CLSID={clsid}");
         sb.AppendLine("[Generator]");
         sb.AppendLine($"Name=Generated by {AppInfo.AppName}_v{AppInfo.Version}");
-        sb.AppendLine($"Time={DateTime.Now:d/M/yyyy_HH:mm:ss}");
+        sb.AppendLine("Time=" + DateTime.Now.ToString("d/M/yyyy_HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
         sb.AppendLine($"Home Page={AppInfo.AppHomePage}");
 
         // WinAPI first: SHGetSetFolderCustomSettings(FCS_FORCEWRITE) makes
@@ -230,11 +288,12 @@ internal static class DesktopIniService
         // desktop.ini with only the icon - calling it after our write
         // dropped LocalizedResourceName/CLSID, so name/CLSID changes
         // only appeared on the NEXT Apply. Our ini write goes last.
+        BackupIni(folder); // before the shell rewrites desktop.ini
         if (!string.IsNullOrEmpty(shellIconFile))
             NativeMethods.SetFolderCustomIcon(folder, shellIconFile, shellIconIndex);
 
         if (File.Exists(ini)) File.SetAttributes(ini, FileAttributes.Normal);
-        File.WriteAllText(ini, sb.ToString(), Encoding.Unicode); // UTF-16LE + BOM
+        WriteIniAtomic(ini, sb.ToString());
         File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System);
 
         var dir = new DirectoryInfo(folder);
@@ -263,24 +322,159 @@ internal static class DesktopIniService
     /// <summary>_RestoreFolder: delete our icon + desktop.ini, clear ReadOnly, refresh.</summary>
     public static void RestoreDefault(string folder)
     {
-        if (!Directory.Exists(folder)) return;
-        var info = Read(folder);
+        string iniPath = IniPath(folder);
+        byte[]? originalIni = File.Exists(iniPath) ? File.ReadAllBytes(iniPath) : null;
+        try { RestoreCore(folder); }
+        catch
+        {
+            try
+            {
+                if (originalIni != null)
+                {
+                    if (File.Exists(iniPath)) File.SetAttributes(iniPath, FileAttributes.Normal);
+                    File.WriteAllBytes(iniPath, originalIni);
+                    File.SetAttributes(iniPath, FileAttributes.Hidden | FileAttributes.System);
+                }
+                NativeMethods.RefreshShellIcons(folder);
+            }
+            catch { }
+            throw;
+        }
+    }
 
-        // WinAPI clear first, like _RestoreFolder, then delete the files
-        NativeMethods.ClearFolderCustomSettings(folder);
+    private static void RestoreCore(string folder)
+    {
+        if (!Directory.Exists(folder)) return;
+        BackupIni(folder);
         DeleteAllInstalledIcons(folder, keepName: null);
 
         string ini = IniPath(folder);
+        bool iniRemains = false;
         if (File.Exists(ini))
         {
+            // Remove only our keys + our Generator section. Anything else
+            // (ConfirmFileOp, other tools' sections, system localized
+            // names we did not write) stays. Delete the file only when
+            // nothing is left in it.
+            var kept = new List<string>();
+            string section = "";
+            bool shellHeaderKept = false;
+            foreach (string raw in ReadIniLines(ini))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith('[') && line.EndsWith(']'))
+                {
+                    section = line[1..^1].Trim();
+                    if (section.Equals("Generator", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (section.Equals(".ShellClassInfo", StringComparison.OrdinalIgnoreCase) ||
+                        section.Equals("ShellClassInfo", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!shellHeaderKept) { kept.Add("[.ShellClassInfo]"); shellHeaderKept = true; }
+                        continue;
+                    }
+                    kept.Add(raw);
+                }
+                else if (section.Equals("Generator", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                else if (section.Equals(".ShellClassInfo", StringComparison.OrdinalIgnoreCase) ||
+                         section.Equals("ShellClassInfo", StringComparison.OrdinalIgnoreCase))
+                {
+                    string key = line.Split('=')[0].Trim();
+                    if (line.Length > 0 && !IsOurKey(key)) kept.Add(raw);
+                }
+                else if (line.Length > 0) kept.Add(raw);
+            }
+            // A lone [.ShellClassInfo] header means nothing is left.
+            bool hasContent = kept.Any(l => l.Contains('=') || (l.Trim().StartsWith('[') && !l.Trim().Equals("[.ShellClassInfo]", StringComparison.OrdinalIgnoreCase)));
             File.SetAttributes(ini, FileAttributes.Normal);
-            File.Delete(ini);
+            if (hasContent)
+            {
+                WriteIniAtomic(ini, string.Join(Environment.NewLine, kept) + Environment.NewLine);
+                File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System);
+                iniRemains = true;
+            }
+            else File.Delete(ini);
         }
 
-        var dir = new DirectoryInfo(folder);
-        dir.Attributes &= ~FileAttributes.ReadOnly;
-
+        // Only clear ReadOnly when desktop.ini is really gone; if other
+        // settings remain, Explorer still needs the flag to honour them.
+        if (!iniRemains)
+        {
+            var dir = new DirectoryInfo(folder);
+            dir.Attributes &= ~FileAttributes.ReadOnly;
+        }
+        // Shell clear AFTER our ini rewrite, so foreign keys we kept
+        // are not wiped by FCS_FORCEWRITE first. If ini remains with
+        // foreign keys, re-assert hidden/system after the clear.
+        NativeMethods.ClearFolderCustomSettings(folder);
+        string iniAfter = IniPath(folder);
+        if (iniRemains && File.Exists(iniAfter))
+            try { File.SetAttributes(iniAfter, FileAttributes.Hidden | FileAttributes.System); } catch { }
         NativeMethods.RefreshShellIcons(folder);
+    }
+
+
+    /// <summary>Drive root, Windows, Program Files (x86), System32,
+    /// ProgramData, and their subfolders.</summary>
+    public static bool IsSystemFolder(string folder)
+    {
+        try
+        {
+            string full = Path.GetFullPath(folder).TrimEnd('\\');
+            string? root = Path.GetPathRoot(full)?.TrimEnd('\\');
+            if (root != null && full.Equals(root, StringComparison.OrdinalIgnoreCase)) return true;
+            foreach (var special in new[]
+            {
+                Environment.SpecialFolder.Windows,
+                Environment.SpecialFolder.ProgramFiles,
+                Environment.SpecialFolder.ProgramFilesX86,
+                Environment.SpecialFolder.System,
+                Environment.SpecialFolder.CommonApplicationData,
+            })
+            {
+                string path = Environment.GetFolderPath(special).TrimEnd('\\');
+                if (path.Length > 0 && (full.Equals(path, StringComparison.OrdinalIgnoreCase) ||
+                    full.StartsWith(path + "\\", StringComparison.OrdinalIgnoreCase)))
+                    return true;
+            }
+        }
+        catch { }
+        return false;
+    }
+
+
+    private static void WriteIniAtomic(string ini, string content)
+    {
+        string tmp = ini + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(tmp, content, Encoding.Unicode);
+        if (File.Exists(ini)) File.SetAttributes(ini, FileAttributes.Normal);
+        File.Move(tmp, ini, overwrite: true);
+    }
+
+    private static bool IsOurKey(string key) =>
+        key.Equals("IconResource", StringComparison.OrdinalIgnoreCase) ||
+        key.Equals("IconFile", StringComparison.OrdinalIgnoreCase) ||
+        key.Equals("IconIndex", StringComparison.OrdinalIgnoreCase) ||
+        key.Equals("InfoTip", StringComparison.OrdinalIgnoreCase) ||
+        key.Equals("LocalizedResourceName", StringComparison.OrdinalIgnoreCase) ||
+        key.Equals("CLSID", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Keep a hidden backup of the previous desktop.ini next to
+    /// it (desktop.ini.yawstar.bak) before Apply/Restore changes it.</summary>
+    private static void BackupIni(string folder)
+    {
+        try
+        {
+            string ini = IniPath(folder);
+            if (!File.Exists(ini)) return;
+            string bak = ini + ".yawstar.bak";
+            if (File.Exists(bak)) File.SetAttributes(bak, FileAttributes.Normal);
+            File.Copy(ini, bak, overwrite: true);
+            File.SetAttributes(bak, FileAttributes.Hidden | FileAttributes.System);
+        }
+        catch { /* backup is best-effort, never block the operation */ }
     }
 
     /// <summary>
@@ -305,6 +499,16 @@ internal static class DesktopIniService
     }
 
     // ------------------------------------------------------------------ ini
+
+    // Encoding.Default is UTF-8 on .NET Core, not the ANSI code page,
+    // so ANSI desktop.ini text was corrupted then rewritten as UTF-16.
+    private static readonly Encoding AnsiEncoding = CreateAnsiEncoding();
+    private static Encoding CreateAnsiEncoding()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        return Encoding.GetEncoding(0); // system ANSI code page (CP_ACP)
+    }
+
     private static string[] ReadIniLines(string path)
     {
         // desktop.ini may be Unicode or ANSI depending on who wrote it
@@ -321,7 +525,7 @@ internal static class DesktopIniService
         else if (bytes.Length >= 4 && bytes[1] == 0 && bytes[3] == 0 && bytes[0] != 0)
             text = Encoding.Unicode.GetString(bytes); // UTF-16LE, no BOM
         else
-            text = Encoding.Default.GetString(bytes);
+            text = AnsiEncoding.GetString(bytes); // ANSI code page, not UTF-8
         return text.TrimStart('\uFEFF').Replace("\r\n", "\n").Split('\n');
     }
 
