@@ -1,8 +1,8 @@
 ; YawStar Folder Magician — Inno Setup script
 ; Build: publish first (publish.bat), then compile this with Inno Setup 6.
-; Output: YawStarFolderMagician_Setup.exe  (upload this to GitHub Releases)
-; Silent update: YawStarFolderMagician_Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS
-; WinGet: wingetcreate new https://github.com/YawStar/Folder-Magician/releases/.../YawStarFolderMagician_Setup.exe
+; Output: YawStar-Folder-Magician_v<version>_Setup.exe  (upload this to GitHub Releases)
+; Silent update: YawStar-Folder-Magician_v1.5.3.0_Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS
+; WinGet: wingetcreate new https://github.com/YawStar/Folder-Magician/releases/.../YawStar-Folder-Magician_v1.5.3.0_Setup.exe
 
 #define MyAppName "YawStar Folder Magician"
 #define MyAppVersion "1.5.3.0"
@@ -23,7 +23,7 @@ DefaultDirName={localappdata}\Programs\YawStar\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 UsePreviousGroup=no
-OutputBaseFilename=YawStarFolderMagician_Setup
+OutputBaseFilename=YawStar-Folder-Magician_v{#MyAppVersion}_Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern dynamic

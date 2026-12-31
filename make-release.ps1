@@ -1,12 +1,12 @@
 # YawStar Folder Magician - make ReleaseInfo.json for a GitHub release.
 #
 # Usage (after publish.bat + compiling installer.iss with Inno Setup 6):
-#   .\make-release.ps1 -Version 1.5.3.0 -SetupPath .\Output\YawStarFolderMagician_Setup.exe -Notes "What's new..."
+#   .\make-release.ps1 -Version 1.5.3.0 -SetupPath .\Output\YawStar-Folder-Magician_v1.5.3.0_Setup.exe -Notes "What's new..."
 #
 # It refuses to run if the version does not match AppInfo.cs, the .csproj
 # and installer.iss (a mismatch makes Check for Update loop forever), then
 # writes ReleaseInfo.json next to this script with the Setup's SHA-256.
-# Upload BOTH YawStarFolderMagician_Setup.exe and ReleaseInfo.json as
+# Upload BOTH the Setup exe and ReleaseInfo.json as
 # assets of the GitHub release tagged v<Version> (e.g. v1.5.3.0).
 param(
     [Parameter(Mandatory = $true)][string]$Version,
@@ -68,10 +68,11 @@ foreach ($manifest in @("$root\ShellExtension\AppxManifest.xml", "$root\MSIX\Pac
     }
 }
 
+$setupName = Split-Path $SetupPath -Leaf
 $hash = (Get-FileHash -Path $SetupPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $info = [ordered]@{
     version  = $Version
-    setupUrl = "https://github.com/YawStar/Folder-Magician/releases/download/v$Version/YawStarFolderMagician_Setup.exe"
+    setupUrl = "https://github.com/YawStar/Folder-Magician/releases/download/v$Version/$setupName"
     sha256   = $hash
     notes    = $Notes
 }
@@ -81,5 +82,5 @@ Set-Content -Path "$root\ReleaseInfo.json" -Value $json -Encoding UTF8
 Write-Host "ReleaseInfo.json written for v$Version"
 Write-Host "  sha256: $hash"
 Write-Host "Upload to the GitHub release tagged v${Version}:"
-Write-Host "  - YawStarFolderMagician_Setup.exe"
+Write-Host "  - $setupName"
 Write-Host "  - ReleaseInfo.json"
