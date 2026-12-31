@@ -131,6 +131,10 @@ internal static class DarkMode
             case PictureBox:
             case TitleLabel:
             case InfoButton:
+            case IconTile:
+            case FolderListView:
+            case FolderPanel:
+            case CapsuleBar:
                 return; // our own painting / original pictures
         }
 

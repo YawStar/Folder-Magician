@@ -23,6 +23,7 @@ internal static class MsgBox
             form.Location = new Point(
                 owner.Left + (owner.Width - form.Width) / 2,
                 owner.Top + (owner.Height - form.Height) / 2 + 12);
+            form.TopMost = owner.TopMost;
             form.ShowDialog(owner);
         }
         else
@@ -127,7 +128,8 @@ internal static class MsgBox
                         ClientSize.Width - 80 - (defs.Length - 1 - i) * 75,
                         iH + 60),
                     TextAlign = ContentAlignment.MiddleCenter,
-                    Font = new Font("Segoe UI", 10f),
+                    // rightmost = default action (Enter), shown bold
+                    Font = new Font("Segoe UI", 10f, i == defs.Length - 1 ? FontStyle.Bold : FontStyle.Regular),
                     ForeColor = Color.Black,
                     BackColor = Color.Transparent,
                     Cursor = Cursors.Hand,
@@ -138,6 +140,19 @@ internal static class MsgBox
                 btn.Click += (_, _) => CloseWith(code);
                 Controls.Add(btn);
             }
+
+            // Keyboard: Enter = default (rightmost) button, Esc = Cancel / No
+            // (or the only button). The old labels could only be clicked.
+            KeyPreview = true;
+            int defaultCode = defs[defs.Length - 1].Code;
+            int escCode = defs.Any(d => d.Code == 2) ? 2
+                        : defs.Any(d => d.Code == 7) ? 7
+                        : defs.Length == 1 ? defs[0].Code : -1;
+            KeyDown += (_, e) =>
+            {
+                if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; CloseWith(defaultCode); }
+                else if (e.KeyCode == Keys.Escape && escCode != -1) { e.SuppressKeyPress = true; CloseWith(escCode); }
+            };
 
             // Drag by the icon strip / title, like $GUI_WS_EX_PARENTDRAG
             foreach (Control c in Controls)

@@ -17,17 +17,17 @@ Originally written in AutoIt, now rewritten from scratch in **C# / .NET 10 WinFo
 
 ## Screenshots
 
-| Custom | Color Folders | Design Folders |
+| Main UI | Custom | Color Folders |
 | :---: | :---: | :---: |
-| <img src=".github/images/screenshots/Custom.png" width="300" alt="Custom"/> | <img src=".github/images/screenshots/Color.png" width="300" alt="Color Folders"/> | <img src=".github/images/screenshots/Design.png" width="300" alt="Design Folders"/> |
+| <img src=".github/images/screenshots/Main_UI.png" width="300" alt="Main_UI"/> | <img src=".github/images/screenshots/Custom.png" width="300" alt="Custom"/> | <img src=".github/images/screenshots/Color.png" width="300" alt="Color Folders"/> |
 
-| Personal Folders | Templates | Custom Color |
+| Custom Color | Design Folder | More Icons |
 | :---: | :---: | :---: |
-| <img src=".github/images/screenshots/Personal.png" width="300" alt="Personal Folders"/> | <img src=".github/images/screenshots/Template.png" width="300" alt="Templates"/> | <img src=".github/images/screenshots/Custom_Color.png" width="300" alt="Custom Color"/> |
+| <img src=".github/images/screenshots/Custom_Color.png" width="300" alt="Custom Color"/> | <img src=".github/images/screenshots/Design.png" width="300" alt="Design Folder"/> | <img src=".github/images/screenshots/More_Icons.png" width="300" alt="More Icons"/> |
 
-| More Icons | Menu |
-| :---: | :---: |
-| <img src=".github/images/screenshots/More_Icons.png" width="300" alt="More Icons"/> | <img src=".github/images/screenshots/Menu.png" width="300" alt="Menu"/> |
+| Personal Folders | Template | Menu |
+| :---: | :---: | :---: |
+| <img src=".github/images/screenshots/More_Icons.png" width="300" alt="Personal Folders"/> | <img src=".github/images/screenshots/Template.png" width="300" alt="Templates"/> | <img src=".github/images/screenshots/Menu.png" width="300" alt="Menu"/> |
 
 | Windows 11 Context Menu | Color Folders Menu |
 | :---: | :---: |

@@ -27,6 +27,12 @@ internal static class SingleInstance
         return createdNew;
     }
 
+    public static void Release()
+    {
+        try { _mutex?.ReleaseMutex(); } catch { }
+        _mutex?.Dispose(); _mutex = null;
+    }
+
     /// <summary>
     /// Second instance: send the folder to load ("" = just activate)
     /// to the running instance. Retries briefly in case it is still starting.

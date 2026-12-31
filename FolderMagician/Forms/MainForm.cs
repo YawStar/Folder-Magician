@@ -21,17 +21,27 @@ internal sealed class MainForm : DarkForm
         ("Documents / My Documents", "{450D8FBA-AD25-11D0-98A8-0800361B1103}"),
         ("Administrative Tools", "{D20EA4E1-3957-11D2-A40B-0C5020524153}"),
         ("Printers", "{2227A280-3AEA-1069-A2DE-08002B30309D}"),
-        ("Internet Explorer", "{871C5380-42A0-1069-A2EA-08002B30309D}"),
     };
 
     private enum InfoRow { InfoTip, FolderName, Clsid }
 
-    private readonly TextBox _txtFolder;
-    private readonly TextBox _txtCustomIcon;
-    private readonly TextBox _txtCustomImage;
-    private readonly TextBox _txtInfoTip;
-    private readonly TextBox _txtFolderName;
-    private readonly TextBox _txtClsid;
+    /// <summary>Extra window height so the Folders list can show four rows.</summary>
+    private const int ExtraH = 60;
+
+    /// <summary>
+    /// The big "YawStar Folder Magician" banner. Off: the window title bar
+    /// already says the name, and the window becomes 45px shorter.
+    /// Set to true to bring the banner back.
+    /// </summary>
+    private const bool ShowBanner = false;
+    private const int BannerH = 45;
+
+    private readonly HintTextBox _txtFolder;
+    private readonly HintTextBox _txtCustomIcon;
+    private readonly HintTextBox _txtCustomImage;
+    private readonly HintTextBox _txtInfoTip;
+    private readonly HintTextBox _txtFolderName;
+    private readonly HintTextBox _txtClsid;
     private readonly Label _lblInfoRow;
     private readonly PictureBox _preview;
     private readonly LoadingSpinner _picLoading;
@@ -39,10 +49,17 @@ internal sealed class MainForm : DarkForm
     private readonly ToolTip _tips = new();
     private readonly ModeButton[] _modeButtons = new ModeButton[4];
     private readonly Control[] _modePanels = new Control[4];
-    private readonly List<PictureBox> _tiles = new();
+    private readonly List<IconTile> _tiles = new();
 
-    private string? _selectedIconPath;   // $Target_IconPath — icon waiting to be applied
-    private PictureBox? _selectedTile;
+    private string? _selectedIconPath;
+    private FolderListView? _lstBatch;
+    private FolderPanel? _folderPanel;
+    private Label? _lblFolders;
+    private CapsuleBar? _capsule;
+    private bool _applyToSubfolders = SettingsStore.ApplyToSubfolders;   // menu: Apply to All Subfolders (checked = Apply also covers subfolders)
+    private DarkButton? _btnApply; private DarkButton? _btnRestore;
+    private readonly List<string> _batchFolders = new();   // $Target_IconPath — icon waiting to be applied
+    private IconTile? _selectedTile;
     private InfoRow _infoRow = InfoRow.InfoTip;
     private bool _menuOpRunning; // one register/unregister at a time
 
@@ -54,9 +71,11 @@ internal sealed class MainForm : DarkForm
         ClientSize = Theme.IsLight ? new Size(AppInfo.AppWidth + 12, AppInfo.AppHeight + 18) : new Size(AppInfo.AppWidth, AppInfo.AppHeight);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
+        TopMost = SettingsStore.AlwaysOnTop;
         AllowDrop = true;
         DragEnter += OnDragEnter;
         DragDrop += OnDragDrop;
+        DragLeave += (_, _) => { if (_folderPanel != null) _folderPanel.DropHint = false; };
 
         // Restore window position ($XYPos), else centre
         int x = SettingsStore.GetInt("App_XPos", -1);
@@ -68,47 +87,82 @@ internal sealed class MainForm : DarkForm
         }
         else StartPosition = FormStartPosition.CenterScreen;
 
-        // ---- Title picture ----
-        Controls.Add(new TitleLabel { Location = new Point(2, 0), Size = new Size(490, 45) });
+        // ---- Title picture (big cyan banner; see ShowBanner) ----
+        if (ShowBanner) Controls.Add(new TitleLabel { Location = new Point(2, 0), Size = new Size(490, 45) });
 
         // ---- Folder Location ----
-        var grpFolder = new DarkGroupBox
+        // Rounded card; also shows the drag-over outline and the red
+        // "no folder selected" flash (see FolderPanel).
+        var grpFolder = new FolderPanel
         {
-            Text = "  Folder Location  ",
             Location = new Point(5, 48),
-            Size = new Size(484, 65),
+            Size = new Size(484, 65 + ExtraH),
         };
+        _folderPanel = grpFolder;
+        var lblFolders = Theme.MakeLabel("Folders", 10, 4, 120);
+        lblFolders.ForeColor = Theme.MutedText;
+        _lblFolders = lblFolders;
+        grpFolder.Controls.Add(lblFolders);
         _txtFolder = Theme.MakeTextBox(8, 24, 394);
         _txtFolder.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter && Directory.Exists(_txtFolder.Text.Trim()))
                 LoadFolder(_txtFolder.Text.Trim());
         };
-        var btnBrowseFolder = new DarkButton
-        {
-            Text = "Browse",
-            Location = new Point(411, 24),
-            Size = new Size(65, 25),
-        };
-        btnBrowseFolder.Click += (_, _) => BrowseFolder();
-        _tips.SetToolTip(btnBrowseFolder, "Browse Target Folder that you want to change icon.");
+        _txtFolder.Visible = false;
         grpFolder.Controls.Add(_txtFolder);
-        grpFolder.Controls.Add(btnBrowseFolder);
+
+        // Target folder list
+        _lstBatch = new FolderListView { Location = new Point(8, 29), Size = new Size(468, 90) };
+        _lstBatch.RemoveRequested += index =>
+        {
+            if (index >= 0 && index < _batchFolders.Count)
+            {
+                _batchFolders.RemoveAt(index);
+                UpdateBatchUi();
+            }
+        };
+        _lstBatch.BrowseRequested += BrowseFolder;
+        grpFolder.List = _lstBatch; // drag-over state is shown by the list too
+        grpFolder.Controls.Add(_lstBatch);
+
+        // "+ Add | Clear all" capsule (right-click / Down on "+ Add" = more options)
+        _capsule = new CapsuleBar(
+            new[] { Strings.T("Add", "ထည့်မည်"), Strings.T("Clear all", "ရှင်းမည်") },
+            new[] { 0.46f, 0.54f },
+            new[] { "Add a target folder (Ctrl+O). Right-click for more options.", "Remove every folder from the list." })
+        {
+            Location = new Point(329, 4),
+            Size = new Size(147, 22),
+        };
+        _capsule.PlusIconSegment = 0; // "Add" has a drawn + icon
+        _capsule.BrushIconSegment = 1; // "Clear all" has a drawn brush icon
+        _capsule.SetEnabled(1, false);
+        _capsule.SegmentClick += i =>
+        {
+            if (i == 0) BrowseFolder();
+            else { _batchFolders.Clear(); UpdateBatchUi(); }
+        };
+        _capsule.SegmentContext += i => { if (i == 0) ShowAddMenu(_capsule); };
+        grpFolder.Controls.Add(_capsule);
         Controls.Add(grpFolder);
 
         // ---- Mode buttons (left column) ----
         string[] modeTips = { "Custom", "Color Folder", "Designed Folder", "Personal" };
-        int[] modeY = { 128, 179, 229, 280 };
+        string[] modeLabels = { "Custom", "Color", "Design", "Personal" };
+        int[] modeY = { 128, 179, 230, 281 };
         for (int i = 0; i < 4; i++)
         {
             int mode = i;
             var btn = new ModeButton
             {
                 Mode = i,
+                Caption = modeLabels[i],
+                AccessibleName = modeTips[i],
                 Image = AppIcons.Bitmap(AppIcons.ModeIcon(i), 32),
                 ImageAlign = ContentAlignment.MiddleCenter,
                 Location = new Point(8, modeY[i]),
-                Size = new Size(65, 45),
+                Size = new Size(65, 48),
             };
             btn.Click += (_, _) => SwitchMode(mode);
             _tips.SetToolTip(btn, modeTips[i]);
@@ -120,6 +174,7 @@ internal sealed class MainForm : DarkForm
         var grpPreview = new DarkGroupBox
         {
             Text = "  Preview  ",
+            Card = Theme.IsLight,
             Location = new Point(80, 128),
             Size = new Size(153, 169),
         };
@@ -149,23 +204,25 @@ internal sealed class MainForm : DarkForm
         var panelCustom = new Panel { Location = new Point(240, 128), Size = new Size(249, 169), BackColor = Color.Transparent };
         var grpCustomIcon = new DarkGroupBox
         {
-            Text = "  Custom Icon  ",
+            Text = "  Custom Icon / Image  ",
+            Card = Theme.IsLight,
             Location = new Point(0, 0),
-            Size = new Size(249, 105),
+            Size = new Size(249, 169),
         };
-        _txtCustomIcon = Theme.MakeTextBox(8, 32, 193);
+        _txtCustomIcon = Theme.MakeTextBox(10, 46, 192);
+        _txtCustomIcon.Hint = Strings.T("Pick or drop an .ico / image", ".ico / ပုံ ရွေးပါ သို့မဟုတ် ဆွဲထည့်ပါ");
         _txtCustomIcon.KeyDown += (_, e) =>
         {
-            if (e.KeyCode == Keys.Enter) TrySelectIconFile(_txtCustomIcon.Text.Trim());
+            if (e.KeyCode == Keys.Enter) { string t = _txtCustomIcon.Text.Trim(); if (t.EndsWith(".ico", StringComparison.OrdinalIgnoreCase)) TrySelectIconFile(t); else _ = TrySelectImageFileAsync(t); }
         };
-        var btnBrowseIcon = new DarkButton { Text = "...", Location = new Point(206, 32), Size = new Size(35, 24) };
+        var btnBrowseIcon = new DarkButton { Text = "...", Location = new Point(206, 45), Size = new Size(33, 25) };
         btnBrowseIcon.Click += (_, _) => BrowseCustomIcon();
         _tips.SetToolTip(btnBrowseIcon, "Browse an icon that you want to use.");
         var btnChooseRes = new DarkButton
         {
-            Text = "Choose (CPL, DLL, EXE, ICL, OCX)",
-            Location = new Point(8, 67),
-            Size = new Size(233, 28),
+            Text = Strings.T("Choose (CPL, DLL, EXE, ICL, OCX)", "ရွေးရန် (CPL, DLL, EXE, ICL, OCX)"),
+            Location = new Point(10, 90),
+            Size = new Size(229, 34),
             Font = Theme.UiFont(9f),
         };
         btnChooseRes.Click += (_, _) => ChooseSystemResource();
@@ -182,6 +239,7 @@ internal sealed class MainForm : DarkForm
             Size = new Size(249, 56),
         };
         _txtCustomImage = Theme.MakeTextBox(8, 21, 193);
+        _txtCustomImage.Hint = Strings.T("Pick or drop an image", "ပုံ ရွေးပါ သို့မဟုတ် ဆွဲထည့်ပါ");
         _txtCustomImage.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter) _ = TrySelectImageFileAsync(_txtCustomImage.Text.Trim());
@@ -191,6 +249,7 @@ internal sealed class MainForm : DarkForm
         _tips.SetToolTip(btnBrowseImage, "Browse an image that you want to use.");
         grpCustomImage.Controls.Add(_txtCustomImage);
         grpCustomImage.Controls.Add(btnBrowseImage);
+        grpCustomImage.Visible = false;
         panelCustom.Controls.Add(grpCustomImage);
         _modePanels[0] = panelCustom;
         Controls.Add(panelCustom);
@@ -219,17 +278,18 @@ internal sealed class MainForm : DarkForm
         // ---- Restore Default + Don't show message ----
         var btnRestore = new DarkButton
         {
-            Text = "Restore Default",
-            Location = new Point(280, 312),
-            Size = new Size(169, 33),
+            Text = Strings.T("Restore Default", "မူလအတိုင်း ပြန်ထားမည်"),
+            Location = new Point(240, 307),
+            Size = new Size(249, 31),
         };
         btnRestore.Click += async (_, _) => await RestoreDefaultAsync();
         _tips.SetToolTip(btnRestore, "Restore to default for current selected folder");
+        _btnRestore = btnRestore; btnRestore.Enabled = false;
         Controls.Add(btnRestore);
 
         _chkNoMsg = new CheckBox
         {
-            Text = "Don't show message",
+            Text = Strings.T("Hide Message", "Message မပြပါနဲ့"),
             Location = new Point(80, 312),
             AutoSize = true,
             ForeColor = Theme.Text,
@@ -237,14 +297,18 @@ internal sealed class MainForm : DarkForm
             Checked = SettingsStore.NoMsg,
         };
         _chkNoMsg.CheckedChanged += (_, _) => SettingsStore.NoMsg = _chkNoMsg.Checked;
+        _tips.SetToolTip(_chkNoMsg, "Hide the \"Done\" message. Warnings and errors still show.");
         Controls.Add(_chkNoMsg);
 
         // ---- InfoTip / Folder Name / CLSID row ----
-        var grpInfo = new DarkGroupBox { Location = new Point(5, 344), Size = new Size(484, 43) };
+        var grpInfo = new DarkGroupBox { Card = Theme.IsLight, Location = new Point(5, 344), Size = new Size(484, 43) };
         _lblInfoRow = Theme.MakeLabel("InfoTip", 11, 17, 47); // $lbl_main_InfoTip 16,361,47,20
         _txtInfoTip = Theme.MakeTextBox(64, 13, 415);
+        _txtInfoTip.Hint = Strings.T("Tooltip shown when you hover the folder (optional)", "Folder ပေါ်ရောက်ချိန် ပြမည့် စာသား (ရွေးချယ်ခွင့်)");
         _txtFolderName = Theme.MakeTextBox(87, 13, 392);
+        _txtFolderName.Hint = Strings.T("Name Explorer shows (the folder is not renamed)", "Explorer တွင် ပြမည့်အမည် (Folder အမည် မပြောင်းပါ)");
         _txtClsid = Theme.MakeTextBox(64, 13, 415);
+        _txtClsid.Hint = Strings.T("Use Menu > CLSID Name to pick a preset", "Menu > CLSID Name မှ ရွေးပါ");
         _txtFolderName.Visible = _txtClsid.Visible = false;
         grpInfo.Controls.Add(_lblInfoRow);
         grpInfo.Controls.Add(_txtInfoTip);
@@ -258,7 +322,7 @@ internal sealed class MainForm : DarkForm
         _tips.SetToolTip(btnAbout, "About this program, Release Date, Version, Program Homepage. Etc.");
         Controls.Add(btnAbout);
 
-        var btnMenu = new DarkButton { Text = "Menu", Location = new Point(212, 395), Size = new Size(90, 33) };
+        var btnMenu = new DarkButton { Text = "Menu", Location = new Point(207, 395), Size = new Size(90, 33) };
         btnMenu.Click += (_, _) =>
         {
             var menu = BuildMenu();
@@ -266,26 +330,75 @@ internal sealed class MainForm : DarkForm
         };
         Controls.Add(btnMenu);
 
-        var btnApply = new DarkButton { Text = "Apply", Location = new Point(305, 395), Size = new Size(90, 33) };
+        var btnApply = new DarkButton { Enabled = false, Primary = true, Text = Strings.T("Apply", "အသုံးပြုမည်"), Location = new Point(303, 395), Size = new Size(90, 33) };
         btnApply.Click += async (_, _) => await ApplyAsync();
-        _tips.SetToolTip(btnApply, "Apply current configuration to selected folder.");
+        _tips.SetToolTip(btnApply, "Apply current configuration to selected folder. (Ctrl+Enter)");
+        btnApply.AccessibleName = "Apply";
+        btnApply.TabIndex = 10;
+        _btnApply = btnApply;
         Controls.Add(btnApply);
+        KeyPreview = true;
+        KeyDown += async (_, e) =>
+        {
+            if (e.Control && e.KeyCode == Keys.Enter) await ApplyAsync();
+            else if (e.Control && e.KeyCode == Keys.O) { e.SuppressKeyPress = true; BrowseFolder(); }
+            else if (e.Control && e.KeyCode == Keys.Z)
+            {
+                string f = _batchFolders.Count > 1 ? _batchFolders[0] : _txtFolder.Text.Trim();
+                if (f.Length > 0) DesktopIniService.UndoLast(f);
+            }
+        };
 
-        var btnClose = new DarkButton { Text = "Close", Location = new Point(399, 395), Size = new Size(90, 33) };
+        var btnClose = new DarkButton { Text = Strings.T("Close", "ပိတ်မည်"), Location = new Point(399, 395), Size = new Size(90, 33) };
         btnClose.Click += (_, _) => Close();
         _tips.SetToolTip(btnClose, "Close the program. See you later.");
         Controls.Add(btnClose);
 
-        Controls.Add(Theme.MakeLabel("Programmed by YawHackka", 5, 418, 180));
+        // var lblCredit = Theme.MakeLabel("Programmed by YawHackka", 8, 418, 165);
+        // lblCredit.ForeColor = Theme.MutedText;
+        // lblCredit.Font = Theme.UiFont(8.5f);
+        // Controls.Add(lblCredit);
+
+        // Everything under the Folders card moves down by ExtraH
+        foreach (Control c in Controls)
+            if (c != grpFolder && c is not TitleLabel && c.Top >= 100)
+                c.Top += ExtraH;
+        ClientSize = new Size(ClientSize.Width, ClientSize.Height + ExtraH);
+
+        // No banner: pull everything up into the freed space
+        if (!ShowBanner)
+        {
+            foreach (Control c in Controls) c.Top -= BannerH;
+            ClientSize = new Size(ClientSize.Width, ClientSize.Height - BannerH);
+        }
 
         SwitchMode(0);
 
-        // Initial folder: --select-folder wins, else last chosen (same order as AutoIt)
-        string? initial = !string.IsNullOrEmpty(selectedFolder) && Directory.Exists(selectedFolder)
-            ? selectedFolder
-            : SettingsStore.LastChoosedFolder;
-        if (!string.IsNullOrEmpty(initial) && Directory.Exists(initial))
-            LoadFolder(initial);
+        // Initial folder: --select-folder wins; otherwise restore the whole
+        // remembered list (Patch 194). A saved-but-empty list means the user
+        // cleared it, so the old single LastChoosedFolder must not come back;
+        // it is only used for installs from before the list existed.
+        if (!string.IsNullOrEmpty(selectedFolder) && Directory.Exists(selectedFolder))
+        {
+            LoadFolder(selectedFolder);
+        }
+        else
+        {
+            // '|' cannot appear in a Windows path, and unlike '\n' it also
+            // survives portable mode's line-based settings.ini.
+            string saved = SettingsStore.Get("LastChoosedFolders", "\0missing");
+            foreach (string f in saved.Split(new[] { '|', '\n' }))
+                if (Directory.Exists(f) && !_batchFolders.Contains(f)) _batchFolders.Add(f);
+            if (_batchFolders.Count > 0)
+            {
+                string last = SettingsStore.LastChoosedFolder;
+                LoadFolder(_batchFolders.Contains(last) ? last : _batchFolders[0], keepBatch: true);
+            }
+            else if (saved == "\0missing" && Directory.Exists(SettingsStore.LastChoosedFolder))
+                LoadFolder(SettingsStore.LastChoosedFolder);
+            else
+                UpdateBatchUi(); // cleared / all missing: show the empty list
+        }
 
         // Wake-up calls from a second launch (single instance)
         SingleInstance.StartListening(folder =>
@@ -304,6 +417,16 @@ internal sealed class MainForm : DarkForm
             {
                 SettingsStore.Set("FirstRunShown", "1");
                 new AboutForm().ShowDialog(this);
+            }
+            if (!IsDisposed && SettingsStore.AutoUpdateCheck && !AppInfo.IsStorePackaged)
+            {
+                try
+                {
+                    var info = await UpdateService.CheckAsync();
+                    if (!IsDisposed && info != null && UpdateService.IsNewer(info))
+                        MsgBox.Show(64, "Update Available", $"Version {info.Tag} is available.\n\nOpen Menu > About > Check for Update to install it.", 0, this);
+                }
+                catch { }
             }
         };
         FormClosing += (_, _) =>
@@ -334,7 +457,7 @@ internal sealed class MainForm : DarkForm
         Activate();
         // TopMost toggle: reliably pulls the window forward on Windows
         TopMost = true;
-        TopMost = false;
+        TopMost = SettingsStore.AlwaysOnTop;
 
         if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder))
             LoadFolder(folder);
@@ -349,6 +472,7 @@ internal sealed class MainForm : DarkForm
         var group = new DarkGroupBox
         {
             Text = title,
+            Card = Theme.IsLight,
             Location = new Point(240, 128),
             Size = new Size(249, 169),
             Visible = false,
@@ -360,15 +484,15 @@ internal sealed class MainForm : DarkForm
         {
             int idx = i;
             string path = iconPath(i);
-            var tile = new HiQualityPictureBox
+            // 34x34 tile around the 32px icon: leaves room for the hover /
+            // selected ring without moving the icon from its original spot.
+            var tile = new IconTile
             {
-                Location = new Point(xs[i % 5], ys[i / 5]),
-                Size = new Size(32, 32),
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BackColor = Color.Transparent,
-                Cursor = Cursors.Hand,
+                Location = new Point(xs[i % 5] - 1, ys[i / 5] - 1),
+                Size = new Size(34, 34),
                 Image = IconFactory.LoadIconBitmap(path, 0, 64),
                 Tag = path,
+                AccessibleName = names[idx],
             };
             tile.Click += (_, _) => SelectTile(tile, path);
             _tips.SetToolTip(tile, names[idx]);
@@ -402,11 +526,11 @@ internal sealed class MainForm : DarkForm
             RefreshFromFolder(folder, keepTextBoxes: true);
     }
 
-    private void SelectTile(PictureBox tile, string iconPath)
+    private void SelectTile(IconTile tile, string iconPath)
     {
-        if (_selectedTile != null) _selectedTile.BorderStyle = BorderStyle.None;
+        if (_selectedTile != null) _selectedTile.Selected = false;
         _selectedTile = tile;
-        tile.BorderStyle = BorderStyle.FixedSingle;
+        tile.Selected = true;
         _selectedIconPath = iconPath;
         SetPreview(IconFactory.LoadIconBitmap(iconPath));
     }
@@ -425,13 +549,91 @@ internal sealed class MainForm : DarkForm
         else if (Directory.Exists(SettingsStore.LastChoosedFolder))
             dlg.SelectedPath = SettingsStore.LastChoosedFolder;
 
-        if (dlg.ShowDialog(this) == DialogResult.OK)
-            LoadFolder(dlg.SelectedPath);
+        if (dlg.ShowDialog(this) == DialogResult.OK) { if (!_batchFolders.Contains(dlg.SelectedPath)) _batchFolders.Add(dlg.SelectedPath); LoadFolder(dlg.SelectedPath, keepBatch: true); }
     }
 
-    private void LoadFolder(string folder)
+    /// <summary>Add several folders at once; the last one becomes the previewed folder.</summary>
+    private void AddFolders(IEnumerable<string> folders)
     {
+        string? last = null;
+        foreach (string f in folders)
+        {
+            if (!Directory.Exists(f)) continue;
+            if (!_batchFolders.Contains(f)) _batchFolders.Add(f);
+            last = f;
+        }
+        if (last != null) LoadFolder(last, keepBatch: true);
+    }
+
+    private void ShowAddMenu(Control anchor)
+    {
+        var menu = new ContextMenuStrip
+        {
+            BackColor = Theme.Panel,
+            ForeColor = Theme.Text,
+            Font = Theme.UiFont(9.5f),
+            ShowImageMargin = false,
+            Renderer = DarkMode.MenuRenderer,
+        };
+        menu.Closed += (_, _) => menu.BeginInvoke(new Action(menu.Dispose));
+
+        var addOne = new ToolStripMenuItem(Strings.T("Add Folder…", "Folder ထည့်မည်…")) { ShortcutKeyDisplayString = "Ctrl+O" };
+        addOne.Click += (_, _) => BrowseFolder();
+
+        var addSubs = new ToolStripMenuItem(Strings.T("Add All Subfolders of a Folder…", "Folder တစ်ခုရဲ့ Subfolder အားလုံး ထည့်မည်…"));
+        addSubs.Click += (_, _) =>
+        {
+            using var dlg = new FolderBrowserDialog
+            {
+                Description = "Choose a folder: every folder directly inside it will be added",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = false,
+            };
+            if (Directory.Exists(SettingsStore.LastChoosedFolder)) dlg.SelectedPath = SettingsStore.LastChoosedFolder;
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            string[] subs;
+            try { subs = Directory.GetDirectories(dlg.SelectedPath); }
+            catch { MsgBox.Show(48, "Warning", "Cannot read that folder.", 0, this); return; }
+            if (subs.Length == 0) { MsgBox.Show(64, "Info", "That folder has no subfolders.", 0, this); return; }
+            AddFolders(subs);
+        };
+
+        var paste = new ToolStripMenuItem(Strings.T("Paste Folder Path", "Folder လမ်းကြောင်း Paste လုပ်မည်"));
+        string clip = "";
+        try { if (Clipboard.ContainsText()) clip = Clipboard.GetText().Trim().Trim('"'); } catch { /* clipboard busy */ }
+        paste.Enabled = clip.Length > 0 && Directory.Exists(clip);
+        paste.Click += (_, _) => AddFolders(new[] { clip });
+
+        menu.Items.AddRange(new ToolStripItem[] { addOne, addSubs, new ToolStripSeparator(), paste });
+        menu.Show(anchor, new Point(0, anchor.Height + 2));
+    }
+
+    private void UpdateBatchUi()
+    {
+        _lstBatch?.SetItems(_batchFolders);
+        bool has = _batchFolders.Count > 0;
+        if (_lblFolders != null)
+            _lblFolders.Text = _batchFolders.Count > 0 ? $"Folders ({_batchFolders.Count})" : "Folders";
+        _capsule?.SetEnabled(1, has);
+        if (_btnApply != null)
+        {
+            _btnApply.Enabled = has;
+            string apply = Strings.T("Apply", "အသုံးပြုမည်");
+            _btnApply.Text = _batchFolders.Count > 1 ? $"{apply} ({_batchFolders.Count})" : apply;
+        }
+        if (_btnRestore != null) _btnRestore.Enabled = has;
+        if (!has) _txtFolder.Text = "";
+        else if (_batchFolders.Count == 1) _txtFolder.Text = _batchFolders[0];
+        SettingsStore.Set("LastChoosedFolders", string.Join("|", _batchFolders));
+    }
+
+    private void LoadFolder(string folder, bool keepBatch = false)
+    {
+        if (!keepBatch) { _batchFolders.Clear(); _batchFolders.Add(folder); }
         _txtFolder.Text = folder;
+        UpdateBatchUi();
+        if (_btnApply != null) _btnApply.Enabled = true;
+        if (_btnRestore != null) _btnRestore.Enabled = true;
         SettingsStore.LastChoosedFolder = folder;
         _selectedIconPath = null;
         ClearTileSelection();
@@ -467,24 +669,24 @@ internal sealed class MainForm : DarkForm
 
     private void ClearTileSelection()
     {
-        if (_selectedTile != null) _selectedTile.BorderStyle = BorderStyle.None;
+        if (_selectedTile != null) _selectedTile.Selected = false;
         _selectedTile = null;
     }
 
     /// <summary>Validate target folder; shows the original warnings. Returns path or null.</summary>
     private string? RequireFolder()
     {
-        string folder = _txtFolder.Text.Trim();
+        string folder = _batchFolders.Count >= 1 ? _batchFolders[0] : _txtFolder.Text.Trim();
         if (folder.Length == 0)
         {
             Warn("You have not selected any folder\nto change folder icon.\nPlease choose one and try again.");
-            Flash(_txtFolder);
+            _folderPanel?.Flash();
             return null;
         }
         if (!Directory.Exists(folder))
         {
             Warn("The selected folder does not exist.\nPlease choose one and try again.");
-            Flash(_txtFolder);
+            _folderPanel?.Flash();
             return null;
         }
         if (DesktopIniService.IsSystemFolder(folder))
@@ -512,16 +714,6 @@ internal sealed class MainForm : DarkForm
         MsgBox.Show(64, "Done", message, 30, this); // _MsgBox(64, "Done", ..., 30, $frm_Main)
     }
 
-    private void Flash(TextBox box)
-    {
-        var original = box.BackColor;
-        box.BackColor = Color.FromArgb(0x8C, 0x2E, 0x2E);
-        var timer = new System.Windows.Forms.Timer { Interval = 450 };
-        timer.Tick += (_, _) => { box.BackColor = original; timer.Dispose(); };
-        timer.Start();
-        box.Focus();
-    }
-
     // ------------------------------------------------------------- custom tab
     private void BrowseCustomIcon()
     {
@@ -533,10 +725,10 @@ internal sealed class MainForm : DarkForm
         {
             Title = "Choose Icon",
             InitialDirectory = startDir,
-            Filter = "Icon (*.ico)|*.ico",
+            Filter = "Icon / Image|*.ico;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp;*.heic;*.heif",
         };
         if (dlg.ShowDialog(this) == DialogResult.OK)
-            TrySelectIconFile(dlg.FileName);
+        { if (dlg.FileName.EndsWith(".ico", StringComparison.OrdinalIgnoreCase)) TrySelectIconFile(dlg.FileName); else _ = TrySelectImageFileAsync(dlg.FileName); }
     }
 
     private void TrySelectIconFile(string path)
@@ -564,7 +756,7 @@ internal sealed class MainForm : DarkForm
         {
             Title = "Choose Image",
             InitialDirectory = startDir,
-            Filter = "Images (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tiff)|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tiff",
+            Filter = "Images (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tiff;*.webp;*.heic;*.heif)|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tiff;*.webp;*.heic;*.heif",
         };
         if (dlg.ShowDialog(this) == DialogResult.OK)
             _ = TrySelectImageFileAsync(dlg.FileName);
@@ -709,12 +901,40 @@ internal sealed class MainForm : DarkForm
 
     private void GuiReady()
     {
+        _lstBatch?.ReloadIcons(); // rows show each folder's new icon
         _picLoading.Visible = false;
         _preview.Visible = true;
         Cursor = Cursors.Default;
     }
 
     // ------------------------------------------------------------ apply/restore
+    /// <summary>The given folders plus the folders directly inside each (hidden+system ones such as $RECYCLE.BIN are skipped).</summary>
+    private static List<string> WithSubfolders(IEnumerable<string> parents)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string parent in parents)
+        {
+            if (seen.Add(parent)) result.Add(parent);
+            string[] subs;
+            try { subs = Directory.GetDirectories(parent); }
+            catch { continue; } // no access: just the folder itself
+            foreach (string sub in subs)
+            {
+                try
+                {
+                    var attr = File.GetAttributes(sub);
+                    if ((attr & (FileAttributes.Hidden | FileAttributes.System)) == (FileAttributes.Hidden | FileAttributes.System)
+                        && !File.Exists(Path.Combine(sub, "desktop.ini")))
+                        continue;
+                }
+                catch { continue; }
+                if (seen.Add(sub)) result.Add(sub);
+            }
+        }
+        return result;
+    }
+
     private async Task ApplyAsync()
     {
         string? folder = RequireFolder();
@@ -739,8 +959,23 @@ internal sealed class MainForm : DarkForm
         {
             GuiBusy();
             string? iconPath = _selectedIconPath;
+            var targets = _batchFolders.Count >= 1 ? _batchFolders.ToList() : new List<string> { folder };
+            if (_applyToSubfolders) targets = WithSubfolders(targets);
+            int failed = 0;
+            string? firstError = null;
             string? installedIcon = await Task.Run(() =>
-                DesktopIniService.Apply(folder, iconPath, infoTip, folderName, clsid));
+            {
+                string? last = null;
+                NativeMethods.BeginShellBatch(); // notify Explorer once, after the last folder
+                try
+                {
+                    foreach (string t in targets)
+                        try { last = DesktopIniService.Apply(t, iconPath, infoTip, folderName, clsid); }
+                        catch (Exception ex) { failed++; firstError ??= ex.Message; }
+                }
+                finally { NativeMethods.EndShellBatch(); }
+                return last;
+            });
             SettingsStore.LastChoosedFolder = folder;
             SettingsStore.LastApplyFolder = folder;
             if (_selectedIconPath != null && !_selectedIconPath.Contains("~Temp_Icon"))
@@ -751,11 +986,19 @@ internal sealed class MainForm : DarkForm
             // Show the icon just applied (read back from the folder).
             // Re-reading desktop.ini here could fall back to default if
             // the shell rewrote it; the installed file is the truth.
-            if (installedIcon != null && File.Exists(installedIcon))
+            // Only a real .ico can be loaded without an icon index. For
+            // anything else (a CLSID's imageres.dll,-54 ...) read the folder
+            // back, which keeps the index; loading the dll at index 0 gave a
+            // blank preview after applying a CLSID.
+            if (installedIcon != null && installedIcon.EndsWith(".ico", StringComparison.OrdinalIgnoreCase)
+                && File.Exists(installedIcon))
                 SetPreview(IconFactory.LoadIconBitmap(installedIcon));
             else
                 RefreshFromFolder(folder, keepTextBoxes: false);
-            Done("The folder icon has been successfully changed.");
+            if (failed > 0)
+                Warn($"{failed} of {targets.Count} folder(s) could not be changed.\n\n{firstError}");
+            else
+                Done("The folder icon has been successfully changed.");
         }
         catch (Exception ex)
         {
@@ -769,7 +1012,9 @@ internal sealed class MainForm : DarkForm
         string? folder = RequireFolder();
         if (folder == null) return;
 
-        if (!File.Exists(Path.Combine(folder, "desktop.ini")))
+        var targets = _batchFolders.Count >= 1 ? _batchFolders.ToList() : new List<string> { folder };
+        if (_applyToSubfolders) targets = WithSubfolders(targets);
+        if (targets.All(t => !File.Exists(Path.Combine(t, "desktop.ini"))))
         {
             Done("This folder is already using the default icon.");
             return;
@@ -778,7 +1023,12 @@ internal sealed class MainForm : DarkForm
         try
         {
             GuiBusy();
-            await Task.Run(() => DesktopIniService.RestoreDefault(folder));
+            await Task.Run(() =>
+            {
+                NativeMethods.BeginShellBatch();
+                try { foreach (string t in targets) try { DesktopIniService.RestoreDefault(t); } catch { } }
+                finally { NativeMethods.EndShellBatch(); }
+            });
             SettingsStore.LastApplyFolder = folder;
             _selectedIconPath = null;
             ClearTileSelection();
@@ -817,6 +1067,7 @@ internal sealed class MainForm : DarkForm
             ForeColor = Theme.Text,
             Font = Theme.UiFont(9.5f),
             ShowImageMargin = false,
+            ShowCheckMargin = true, // without it the ✓ of Burmese UI / Updates / Light Mode is invisible
             Renderer = DarkMode.MenuRenderer,
         };
 
@@ -930,18 +1181,96 @@ internal sealed class MainForm : DarkForm
             {
                 _txtClsid.Text = dlg.ResultValue;
                 ShowInfoRow(InfoRow.Clsid);
+                string? clsidIcon = DesktopIniService.GetClsidIcon(dlg.ResultValue);
+                if (!string.IsNullOrEmpty(clsidIcon))
+                {
+                    int comma = clsidIcon.LastIndexOf(',');
+                    string path = comma > 0 ? clsidIcon[..comma].Trim().Trim('"') : clsidIcon.Trim().Trim('"');
+                    int idx = comma > 0 && int.TryParse(clsidIcon[(comma + 1)..].Trim(), out int i) ? i : 0;
+                    SetPreview(IconFactory.LoadIconBitmap(Environment.ExpandEnvironmentVariables(path), idx));
+                }
             }
         };
         menu.Items.Add(clsidItem);
         menu.Items.Add(new ToolStripSeparator());
 
-        var lightMode = new ToolStripMenuItem(Theme.IsLight ? "Dark Mode" : "Light Mode") { Checked = Theme.IsLight, CheckOnClick = true };
+        // A switch, not an action: Apply reads it. (Not saved - starts unchecked each launch.)
+        var subItem = new ToolStripMenuItem("Apply to All Subfolders")
+        {
+            CheckOnClick = true,
+            Checked = _applyToSubfolders,
+            ToolTipText = "When checked, Apply also changes every folder directly inside the selected folder(s).",
+        };
+        subItem.Click += (_, _) => { _applyToSubfolders = subItem.Checked; SettingsStore.ApplyToSubfolders = subItem.Checked; };
+        menu.Items.Add(subItem);
+
+        var cleanupItem = new ToolStripMenuItem("Repair / Cleanup Folder");
+        cleanupItem.Click += (_, _) =>
+        {
+            string? f = RequireFolder(); if (f == null) return;
+            int removed = 0;
+            var targets = _batchFolders.Count >= 1 ? _batchFolders.ToList() : new List<string> { f };
+            // Same scope as Apply: with "Apply to All Subfolders" checked the
+            // folders directly inside the selection are cleaned too.
+            if (_applyToSubfolders) targets = WithSubfolders(targets);
+            int folders = 0;
+            foreach (string dir in targets)
+            {
+                try
+                {
+                    folders++;
+                    var info = DesktopIniService.Read(dir);
+                    foreach (string icon in Directory.GetFiles(dir, "YSFolderIcon_*.ico"))
+                        if (!info.IconPath.Contains(Path.GetFileName(icon), StringComparison.OrdinalIgnoreCase))
+                        { try { File.SetAttributes(icon, FileAttributes.Normal); File.Delete(icon); removed++; } catch { } }
+                    foreach (string bak in Directory.GetFiles(dir, "*.yawstar.bak"))
+                    { try { File.SetAttributes(bak, FileAttributes.Normal); File.Delete(bak); removed++; } catch { } }
+                    string ini = Path.Combine(dir, "desktop.ini");
+                    if (File.Exists(ini))
+                    {
+                        File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System);
+                        var di = new DirectoryInfo(dir);
+                        di.Attributes |= FileAttributes.ReadOnly;
+                    }
+                }
+                catch { /* no access to this folder: carry on with the next */ }
+            }
+            Done($"Cleanup finished. Removed {removed} leftover file(s) in {folders} folder(s).");
+        };
+        menu.Items.Add(cleanupItem);
+
+        var undoItem = new ToolStripMenuItem("Undo Last Apply") { ShortcutKeyDisplayString = "Ctrl+Z" };
+        undoItem.Click += (_, _) =>
+        {
+            string folder = _batchFolders.Count >= 1 ? _batchFolders[0] : _txtFolder.Text.Trim();
+            bool undone = _batchFolders.Count > 1
+                ? _batchFolders.Count(f => DesktopIniService.UndoLast(f)) > 0
+                : folder.Length > 0 && DesktopIniService.UndoLast(folder);
+            if (!undone)
+                Warn("Nothing to undo for this folder.");
+            else { LoadFolder(folder); Done("The last change has been undone."); }
+        };
+        menu.Items.Add(undoItem);
+
+        var burmeseItem = new ToolStripMenuItem("မြန်မာ UI") { Checked = Strings.Burmese, CheckOnClick = true };
+        burmeseItem.Click += (_, _) => { SettingsStore.BurmeseUi = burmeseItem.Checked; RestartApp(); };
+        menu.Items.Add(burmeseItem);
+
+        var autoUpdate = new ToolStripMenuItem("Check for Updates on Startup") { Checked = SettingsStore.AutoUpdateCheck, CheckOnClick = true };
+        autoUpdate.Click += (_, _) => SettingsStore.AutoUpdateCheck = autoUpdate.Checked;
+        menu.Items.Add(autoUpdate);
+
+        var lightMode = new ToolStripMenuItem("Light Mode") { Checked = Theme.IsLight, CheckOnClick = true };
         lightMode.Click += (_, _) =>
         {
             SettingsStore.LightMode = lightMode.Checked;
-            MsgBox.Show(64, "Done", "Please restart YawStar Folder Magician to apply the theme.", 0, this);
+            RestartApp();
         };
         menu.Items.Add(lightMode);
+
+        var alwaysOnTop = new ToolStripMenuItem("Always on Top") { Checked = TopMost, CheckOnClick = true };
+        alwaysOnTop.Click += (_, _) => { TopMost = alwaysOnTop.Checked; SettingsStore.AlwaysOnTop = alwaysOnTop.Checked; };
+        menu.Items.Add(alwaysOnTop);
 
         foreach (ToolStripItem item in menu.Items) StyleMenuItem(item);
         return menu;
@@ -953,6 +1282,20 @@ internal sealed class MainForm : DarkForm
         item.ForeColor = Theme.Text;
         if (item is ToolStripMenuItem mi)
             foreach (ToolStripItem sub in mi.DropDownItems) StyleMenuItem(sub);
+    }
+
+    private void RestartApp()
+    {
+        SingleInstance.Release();
+        try { System.Diagnostics.Process.Start(Application.ExecutablePath); }
+        catch
+        {
+            // Relaunch failed: stay open instead of just vanishing.
+            SingleInstance.TryAcquire();
+            MsgBox.Show(48, "Warning", "Could not restart automatically. Please close and reopen the program to apply the change.", 0, this);
+            return;
+        }
+        Application.Exit();
     }
 
     private void ShowInfoRow(InfoRow row)
@@ -979,18 +1322,24 @@ internal sealed class MainForm : DarkForm
         e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true
             ? DragDropEffects.Copy
             : DragDropEffects.None;
+
+        // Outline the Folders card while real folders are dragged over the window
+        if (_folderPanel != null)
+            _folderPanel.DropHint = e.Data?.GetData(DataFormats.FileDrop) is string[] dragged
+                                    && dragged.Any(Directory.Exists);
     }
 
     private void OnDragDrop(object? sender, DragEventArgs e)
     {
+        if (_folderPanel != null) _folderPanel.DropHint = false;
         if (e.Data?.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return;
         string path = files[0];
         var point = PointToClient(new Point(e.X, e.Y));
 
         bool overCustomIcon = _modePanels[0].Visible &&
-            new Rectangle(240, 128, 249, 105).Contains(point);
+            new Rectangle(240, 128 + ExtraH, 249, 105).Contains(point);
         bool overCustomImage = _modePanels[0].Visible &&
-            new Rectangle(240, 241, 249, 56).Contains(point);
+            new Rectangle(240, 241 + ExtraH, 249, 56).Contains(point);
 
         if (overCustomIcon)
         {
@@ -1008,7 +1357,8 @@ internal sealed class MainForm : DarkForm
         // Folder Location / Preview area
         if (Directory.Exists(path))
         {
-            LoadFolder(path);
+            foreach (string d in files.Where(Directory.Exists)) if (!_batchFolders.Contains(d)) _batchFolders.Add(d);
+            LoadFolder(path, keepBatch: true);
         }
         else if (path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
         {
@@ -1027,6 +1377,6 @@ internal sealed class MainForm : DarkForm
     }
 
     private static bool IsImageFile(string path) =>
-        new[] { ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tiff" }
+        new[] { ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tiff", ".webp", ".heic", ".heif" }
             .Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
 }

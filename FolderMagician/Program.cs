@@ -74,6 +74,7 @@ internal static class Program
         // GUIDarkMode: SetPreferredAppMode(ForceDark) + HookOpenNcThemeData
         // scrollbar hook, before any form exists.
         Theme.IsLight = SettingsStore.LightMode;
+        Strings.Burmese = SettingsStore.BurmeseUi;
         if (!Theme.IsLight) DarkMode.Initialize();
 
         // USkin Default theme (_Uskin_LoadDLL + _USkin_Init), before any

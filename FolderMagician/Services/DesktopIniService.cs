@@ -11,6 +11,8 @@ internal sealed class DesktopIniInfo
     public string LocalizedResourceName = "";
     public string Clsid = "";
     public bool HasIni;
+    /// <summary>True when IconPath came from the CLSID's registry icon, not from the ini.</summary>
+    public bool IconFromClsid;
     /// <summary>Every icon path the ini mentions, best first (IconFile, IconResource, CLSID).</summary>
     public List<(string Path, int Index)> IconCandidates = new();
 }
@@ -86,7 +88,10 @@ internal static class DesktopIniService
                 info.IconCandidates.Add((iconResource.Trim().Trim('"'), 0));
         }
 
-        // CLSID folders take their icon from the registry ( _GetCLSIDIcon )
+        // CLSID folders take their icon from the registry ( _GetCLSIDIcon ),
+        // but only when the ini has no icon of its own. Without this check
+        // a CLSID's registry icon replaced the folder's real icon, and
+        // clearing the CLSID later wrote that registry icon into the ini.
         if (string.IsNullOrEmpty(info.IconPath) && !string.IsNullOrEmpty(info.Clsid))
         {
             string? clsidIcon = GetClsidIcon(info.Clsid);
@@ -99,13 +104,15 @@ internal static class DesktopIniService
                     info.IconIndex = idx;
                 }
                 else info.IconPath = clsidIcon;
+                info.IconFromClsid = true;
+                info.IconCandidates.Insert(0, (info.IconPath, info.IconIndex));
             }
         }
 
         return info;
     }
 
-    private static string? GetClsidIcon(string clsid)
+    public static string? GetClsidIcon(string clsid)
     {
         try
         {
@@ -226,7 +233,7 @@ internal static class DesktopIniService
             shellIconFile = iconName; // relative, like $aIcon[0] in the original
             shellIconIndex = 0;
         }
-        else if (!string.IsNullOrEmpty(existing.IconPath))
+        else if (string.IsNullOrEmpty(clsid) && !string.IsNullOrEmpty(existing.IconPath) && !existing.IconFromClsid)
         {
             // Keep whatever icon the folder already has
             iconResource = existing.IconPath + "," + existing.IconIndex;
@@ -275,6 +282,14 @@ internal static class DesktopIniService
         sb.AppendLine("[.ShellClassInfo]");
         foreach (string line in keptShell) sb.AppendLine(line);
         if (iconResource != null) sb.AppendLine($"IconResource={iconResource}");
+        // Same icon as IconFile/IconIndex: the shell wrote these a moment
+        // ago (SetFolderCustomIcon) and Explorer may have cached them, so
+        // the final ini must not contradict it.
+        if (!string.IsNullOrEmpty(shellIconFile))
+        {
+            sb.AppendLine($"IconFile={shellIconFile}");
+            sb.AppendLine($"IconIndex={shellIconIndex}");
+        }
         if (!string.IsNullOrEmpty(infoTip)) sb.AppendLine($"InfoTip={infoTip}");
         if (!string.IsNullOrEmpty(folderName)) sb.AppendLine($"LocalizedResourceName={folderName}");
         if (!string.IsNullOrEmpty(clsid)) sb.AppendLine($"CLSID={clsid}");
@@ -289,15 +304,43 @@ internal static class DesktopIniService
         // dropped LocalizedResourceName/CLSID, so name/CLSID changes
         // only appeared on the NEXT Apply. Our ini write goes last.
         BackupIni(folder); // before the shell rewrites desktop.ini
+
+        // Folder attributes first, so Explorer already sees a customised
+        // folder when it reacts to the desktop.ini writes below. ReadOnly
+        // makes Explorer read desktop.ini; a CLSID folder also needs System.
+        var dir = new DirectoryInfo(folder);
+        var attrs = dir.Attributes | FileAttributes.ReadOnly;
+        bool hadName = IniHasKey(ini, "LocalizedResourceName");
+        if (!string.IsNullOrEmpty(clsid) || !string.IsNullOrEmpty(folderName))
+            attrs |= FileAttributes.System;
+        else if (!string.IsNullOrEmpty(existing.Clsid) || hadName)
+            attrs &= ~FileAttributes.System;
+        dir.Attributes = attrs;
+
+        void WriteFinalIni()
+        {
+            if (File.Exists(ini)) File.SetAttributes(ini, FileAttributes.Normal);
+            WriteIniAtomic(ini, sb.ToString());
+            File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System);
+        }
+
+        // 1) our ini with everything (Folder Name included) is on disk BEFORE
+        //    the shell is told anything, so whatever it re-reads is current.
+        WriteFinalIni();
+
+        // 2) The shell calls: the shell sends its own change notification for
+        //    each. CLSID appeared at once because of this; a name/InfoTip-only
+        //    change never made such a call. InfoTip is always sent now.
         if (!string.IsNullOrEmpty(shellIconFile))
             NativeMethods.SetFolderCustomIcon(folder, shellIconFile, shellIconIndex);
+        if (!string.IsNullOrEmpty(clsid))
+            NativeMethods.SetFolderCustomClsid(folder, clsid);
+        NativeMethods.SetFolderCustomInfoTip(folder, infoTip);
 
-        if (File.Exists(ini)) File.SetAttributes(ini, FileAttributes.Normal);
-        WriteIniAtomic(ini, sb.ToString());
-        File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System);
+        // 3) The shell rewrites desktop.ini and drops keys it does not own
+        //    (LocalizedResourceName), so ours is written again, last.
+        WriteFinalIni();
 
-        var dir = new DirectoryInfo(folder);
-        dir.Attributes |= FileAttributes.ReadOnly;
         // Bump the folder timestamp so Explorer notices desktop.ini
         // changed even when only InfoTip/Folder Name/CLSID changed.
         try { Directory.SetLastWriteTime(folder, DateTime.Now); } catch { }
@@ -307,11 +350,13 @@ internal static class DesktopIniService
         // the first icon: SHGetSetFolderCustomSettings rewrites the ini,
         // so the first Apply's icon was never cleaned up and survived
         // Restore Default.)
+        // The PREVIOUS icon is kept (deleted on the next Apply): Explorer
+        // may still resolve the old desktop.ini for a moment, and a missing
+        // file made it fall back to the default yellow folder.
         if (installedIconName != null)
-            DeleteAllInstalledIcons(folder, installedIconName);
+            DeleteAllInstalledIcons(folder, installedIconName, keepNewestOther: 1);
 
-        NativeMethods.RefreshShellIcons(folder);
-        NativeMethods.FlushShellFolderCache(); // _WinAPI_ShellFlushSFCache()
+        NativeMethods.RefreshShellIcons(folder); // also flushes the shell folder cache (once per batch)
 
         return installedIconName != null
             ? Path.Combine(folder, installedIconName)
@@ -342,9 +387,24 @@ internal static class DesktopIniService
         }
     }
 
+    private static bool IniHasKey(string ini, string key)
+    {
+        try
+        {
+            if (!File.Exists(ini)) return false;
+            foreach (string raw in ReadIniLines(ini))
+                if (raw.TrimStart().StartsWith(key + "=", StringComparison.OrdinalIgnoreCase))
+                    return true;
+        }
+        catch { }
+        return false;
+    }
+
     private static void RestoreCore(string folder)
     {
         if (!Directory.Exists(folder)) return;
+        bool hadClsid = !string.IsNullOrEmpty(Read(folder).Clsid) ||
+                        IniHasKey(IniPath(folder), "LocalizedResourceName");
         BackupIni(folder);
         DeleteAllInstalledIcons(folder, keepName: null);
 
@@ -404,12 +464,15 @@ internal static class DesktopIniService
         {
             var dir = new DirectoryInfo(folder);
             dir.Attributes &= ~FileAttributes.ReadOnly;
+            if (hadClsid) dir.Attributes &= ~FileAttributes.System;
         }
         // Shell clear AFTER our ini rewrite, so foreign keys we kept
         // are not wiped by FCS_FORCEWRITE first. If ini remains with
         // foreign keys, re-assert hidden/system after the clear.
         NativeMethods.ClearFolderCustomSettings(folder);
         string iniAfter = IniPath(folder);
+        if (!iniRemains && File.Exists(iniAfter))
+        { try { File.SetAttributes(iniAfter, FileAttributes.Normal); File.Delete(iniAfter); } catch { } }
         if (iniRemains && File.Exists(iniAfter))
             try { File.SetAttributes(iniAfter, FileAttributes.Hidden | FileAttributes.System); } catch { }
         NativeMethods.RefreshShellIcons(folder);
@@ -462,6 +525,32 @@ internal static class DesktopIniService
         key.Equals("CLSID", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Keep a hidden backup of the previous desktop.ini next to
+    public static bool UndoLast(string folder)
+    {
+        string ini = Path.Combine(folder, "desktop.ini");
+        string bak = ini + ".yawstar.bak";
+        if (!File.Exists(bak)) return false;
+        try { File.SetAttributes(ini, FileAttributes.Normal); } catch { }
+        File.Copy(bak, ini, true);
+        File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System);
+        foreach (string cur in Directory.GetFiles(folder, "YSFolderIcon_*.ico"))
+            if (!File.Exists(cur + ".yawstar.bak"))
+            { try { File.SetAttributes(cur, FileAttributes.Normal); File.Delete(cur); } catch { } }
+        foreach (string ibak in Directory.GetFiles(folder, "YSFolderIcon_*.ico.yawstar.bak"))
+        {
+            string icon = ibak[..^".yawstar.bak".Length];
+            if (File.Exists(icon)) File.SetAttributes(icon, FileAttributes.Normal);
+            File.Copy(ibak, icon, true);
+            File.SetAttributes(icon, FileAttributes.Hidden | FileAttributes.System);
+        }
+        // Tell the shell via FCS API, like Apply, so Explorer repaints now
+        var info = Read(folder);
+        if (info.IconPath.Length > 0) NativeMethods.SetFolderCustomIcon(folder, info.IconPath, info.IconIndex);
+        try { Directory.SetLastWriteTime(folder, DateTime.Now); } catch { }
+        NativeMethods.RefreshShellIcons(folder);
+        return true;
+    }
+
     /// it (desktop.ini.yawstar.bak) before Apply/Restore changes it.</summary>
     private static void BackupIni(string folder)
     {
@@ -473,6 +562,16 @@ internal static class DesktopIniService
             if (File.Exists(bak)) File.SetAttributes(bak, FileAttributes.Normal);
             File.Copy(ini, bak, overwrite: true);
             File.SetAttributes(bak, FileAttributes.Hidden | FileAttributes.System);
+            foreach (string old in Directory.GetFiles(folder, "*.yawstar.bak"))
+                if (!old.EndsWith("desktop.ini.yawstar.bak", StringComparison.OrdinalIgnoreCase))
+                { try { File.SetAttributes(old, FileAttributes.Normal); File.Delete(old); } catch { } }
+            foreach (string icon in Directory.GetFiles(folder, "YSFolderIcon_*.ico"))
+            {
+                string ibak = icon + ".yawstar.bak";
+                if (File.Exists(ibak)) File.SetAttributes(ibak, FileAttributes.Normal);
+                File.Copy(icon, ibak, true);
+                File.SetAttributes(ibak, FileAttributes.Hidden | FileAttributes.System);
+            }
         }
         catch { /* backup is best-effort, never block the operation */ }
     }
@@ -482,13 +581,16 @@ internal static class DesktopIniService
     /// except keepName (the one just installed). Only our own naming
     /// pattern is touched, never system files or the user's icons.
     /// </summary>
-    private static void DeleteAllInstalledIcons(string folder, string? keepName)
+    private static void DeleteAllInstalledIcons(string folder, string? keepName, int keepNewestOther = 0)
     {
-        foreach (string file in Directory.GetFiles(folder, "YSFolderIcon_*.ico"))
+        var others = Directory.GetFiles(folder, "YSFolderIcon_*.ico")
+            .Where(f => keepName == null ||
+                !Path.GetFileName(f).Equals(keepName, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(File.GetLastWriteTimeUtc)
+            .Skip(keepNewestOther)
+            .ToList();
+        foreach (string file in others)
         {
-            if (keepName != null &&
-                Path.GetFileName(file).Equals(keepName, StringComparison.OrdinalIgnoreCase))
-                continue;
             try
             {
                 File.SetAttributes(file, FileAttributes.Normal); // "-RS"

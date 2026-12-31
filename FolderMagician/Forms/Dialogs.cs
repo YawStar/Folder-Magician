@@ -53,7 +53,7 @@ internal sealed class ChooseResourceForm : DarkForm
             Controls.Add(radio);
         }
 
-        var ok = new DarkButton { Text = "OK", Location = new Point(238, 328), Size = new Size(91, 28) };
+        var ok = new DarkButton { Text = "OK", Primary = true, Location = new Point(238, 328), Size = new Size(91, 28) };
         ok.Click += (_, _) => Accept(radios);
         var cancel = new DarkButton { Text = "Cancel", Location = new Point(335, 328), Size = new Size(85, 28) };
         cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
@@ -140,9 +140,9 @@ internal sealed class IconThemeEditorForm : DarkForm
 
         _baseFolder = IconFactory.RenderDefaultFolder(128);
 
-        (_bright, _brightVal) = AddSlider("Brightness", 20, 0, 200, 100);
-        (_sat, _satVal) = AddSlider("Saturation", 80, 0, 200, 100);
-        (_hue, _hueVal) = AddSlider("Hue", 140, 0, 360, 180);
+        (_bright, _brightVal) = AddSlider("Brightness", 20, 0, 200, 100, "100 = original");
+        (_sat, _satVal) = AddSlider("Saturation", 80, 0, 200, 100, "100 = original");
+        (_hue, _hueVal) = AddSlider("Hue", 140, 0, 360, 180, "180 = original");
 
         var group = new DarkGroupBox { Location = new Point(130, 200), Size = new Size(160, 160) };
         _preview = new HiQualityPictureBox
@@ -161,7 +161,7 @@ internal sealed class IconThemeEditorForm : DarkForm
             _bright.Value = 100; _sat.Value = 100; _hue.Value = 180;
             UpdatePreview();
         };
-        var ok = new DarkButton { Text = "OK", Location = new Point(245, 380), Size = new Size(75, 30) };
+        var ok = new DarkButton { Text = "OK", Primary = true, Location = new Point(245, 380), Size = new Size(75, 30) };
         ok.Click += (_, _) => Accept();
         var cancel = new DarkButton { Text = "Cancel", Location = new Point(325, 380), Size = new Size(75, 30) };
         cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
@@ -186,9 +186,13 @@ internal sealed class IconThemeEditorForm : DarkForm
         UpdatePreview();
     }
 
-    private (TrackBar, Label) AddSlider(string caption, int y, int min, int max, int value)
+    private (TrackBar, Label) AddSlider(string caption, int y, int min, int max, int value, string hint)
     {
         Controls.Add(Theme.MakeLabel(caption, 20, y, 90));
+        var hintLabel = Theme.MakeLabel(hint, 110, y + 1, 200);
+        hintLabel.ForeColor = Theme.MutedText;
+        hintLabel.Font = Theme.UiFont(8.5f);
+        Controls.Add(hintLabel);
         var bar = new TrackBar
         {
             Location = new Point(20, y + 20),
@@ -247,6 +251,7 @@ internal sealed class TemplateChooserForm : DarkForm
     private readonly LoadingSpinner _picLoading;
     private readonly Label _nameLabel;
     private readonly List<DarkButton> _buttons = new();
+    private DarkButton? _browseButton, _okButton;
 
     public TemplateChooserForm()
     {
@@ -296,9 +301,12 @@ internal sealed class TemplateChooserForm : DarkForm
         Controls.Add(_picLoading);
         _picLoading.BringToFront();
 
-        var browse = new DarkButton { Text = "Browse", Location = new Point(279, 272), Size = new Size(75, 25) };
+        // Browse is the next step until an image is loaded, then OK is
+        var browse = new DarkButton { Text = "Browse", Primary = true, Location = new Point(279, 272), Size = new Size(75, 25) };
+        _browseButton = browse;
         browse.Click += async (_, _) => await BrowseImageAsync();
         var ok = new DarkButton { Text = "OK", Location = new Point(200, 313), Size = new Size(100, 28) };
+        _okButton = ok;
         ok.Click += async (_, _) => await AcceptAsync();
         var cancel = new DarkButton { Text = "Cancel", Location = new Point(333, 313), Size = new Size(100, 28) };
         cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
@@ -335,7 +343,7 @@ internal sealed class TemplateChooserForm : DarkForm
         {
             Title = "Choose Image",
             InitialDirectory = startDir,
-            Filter = "Images (*.jpeg;*.jpg;*.png;*.bmp;*.gif;*.tiff)|*.jpeg;*.jpg;*.png;*.bmp;*.gif;*.tiff",
+            Filter = "Images (*.jpeg;*.jpg;*.png;*.bmp;*.gif;*.tiff;*.webp;*.heic;*.heif)|*.jpeg;*.jpg;*.png;*.bmp;*.gif;*.tiff;*.webp;*.heic;*.heif",
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
@@ -355,6 +363,8 @@ internal sealed class TemplateChooserForm : DarkForm
             var old = _preview.Image;
             _preview.Image = rendered;
             old?.Dispose();
+            if (_browseButton != null) _browseButton.Primary = false;
+            if (_okButton != null) _okButton.Primary = true;
         }
         catch (Exception ex)
         {
@@ -470,7 +480,7 @@ internal sealed class PresetChooserForm : DarkForm
         combo.SelectedIndex = isCustom ? combo.Items.Count - 1 : Math.Max(0, selected);
         Controls.Add(combo);
 
-        var ok = new DarkButton { Text = "OK", Location = new Point(176, 56), Size = new Size(100, 25) };
+        var ok = new DarkButton { Text = "OK", Primary = true, Location = new Point(176, 56), Size = new Size(100, 25) };
         ok.Click += (_, _) =>
         {
             // Custom... keeps the plain-text name in the main window's
@@ -520,9 +530,9 @@ internal sealed class AboutForm : DarkForm
         version.ForeColor = Color.Yellow;
         version.Font = Theme.UiFont(9f, FontStyle.Bold);
         Controls.Add(version);
-        var edition = Theme.MakeLabel("C# Edition", 396, 47, 80, 17);
-        edition.TextAlign = ContentAlignment.MiddleRight;
-        Controls.Add(edition);
+        // var edition = Theme.MakeLabel("C# Edition", 396, 47, 80, 17);
+        // edition.TextAlign = ContentAlignment.MiddleRight;
+        // Controls.Add(edition);
 
         var line = new Label { Location = new Point(100, 65), Size = new Size(372, 1), BackColor = Theme.Border };
         Controls.Add(line);
@@ -568,7 +578,14 @@ internal sealed class AboutForm : DarkForm
                 "- https://www.w3schools.com/\r\n" +
                 "- https://www.sevenforums.com/\r\n" +
                 "- https://support.microsoft.com/\r\n" +
-                "- www.wikipedia.com / www.microsoft.com",
+                "- https://unsplash.com/\r\n" +
+                "- https://pixabay.com/\r\n" +
+                "- https://www.iconarchive.com/\r\n" +
+                "- https://www.flaticon.com/\r\n" +
+                "- https://iconscout.com/\r\n" +
+                "- https://icons8.com/\r\n" +
+                "- https://www.wikipedia.com/\r\n" +
+                "- https://www.microsoft.com",
         };
         Controls.Add(agreement);
 
@@ -622,7 +639,7 @@ internal sealed class AboutForm : DarkForm
                 return;
             }
             int answer = MsgBox.Show(52, "Update Available",
-                $"Version {info.Tag} is available. Download and install now?",
+                $"Version {info.Tag} is available.\n\n{info.Notes}\n\nDownload and install now?",
                 0, this);
             if (answer == 6) // IDYES
                 await DownloadWithProgressAsync(info);
@@ -727,6 +744,7 @@ internal sealed class AboutForm : DarkForm
         var aboutButtons = Controls.OfType<DarkButton>().ToList();
         foreach (var b in aboutButtons) b.Enabled = false;
         _updateDownloading = true;
+        form.TopMost = TopMost;
         form.Show(this);
         string? setupPath = null;
         try

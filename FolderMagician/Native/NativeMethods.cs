@@ -16,55 +16,203 @@ internal static class NativeMethods
     private static extern void SHChangeNotify(int wEventId, uint uFlags, string? dwItem1, string? dwItem2);
 
     private const int SHCNE_UPDATEITEM = 0x00002000;
+    private const int SHCNE_ATTRIBUTES = 0x00000800;
     private const int SHCNE_RENAMEFOLDER = 0x00020000;
 
+    private const uint SHCNF_FLUSHNOWAIT = 0x2000;
+
+    private static readonly object RefreshLock = new();
+    private static readonly HashSet<string> PendingFolders = new(StringComparer.OrdinalIgnoreCase);
+    private static int _batchDepth;
+
     /// <summary>
-    /// _Refresh_Shell_Icons: SHChangeNotify(SHCNE_ASSOCCHANGED) twice with
-    /// the original Sleep(500)/Sleep(800) spacing (on a background thread so
-    /// the UI does not freeze), plus UPDATEDIR/UPDATEITEM for the folder
-    /// and its parent so Explorer repaints it immediately.
+    /// Call before changing many folders and EndShellBatch() afterwards:
+    /// the per-folder RefreshShellIcons calls are only collected, and the
+    /// shell is notified ONCE for the whole batch. (SHCNE_ASSOCCHANGED makes
+    /// Explorer drop and reload every cached icon system-wide; doing it
+    /// twice per folder made a 9-folder Apply take ~18 global refreshes.)
+    /// </summary>
+    public static void BeginShellBatch() => System.Threading.Interlocked.Increment(ref _batchDepth);
+
+    public static void EndShellBatch()
+    {
+        if (System.Threading.Interlocked.Decrement(ref _batchDepth) > 0) return;
+        System.Threading.Interlocked.Exchange(ref _batchDepth, 0);
+        string[] folders;
+        lock (RefreshLock)
+        {
+            folders = PendingFolders.ToArray();
+            PendingFolders.Clear();
+        }
+        RunShellRefresh(folders);
+    }
+
+    /// <summary>
+    /// _Refresh_Shell_Icons: tell Explorer the folder(s) changed. Inside a
+    /// BeginShellBatch / EndShellBatch pair the folder is only queued.
     /// </summary>
     public static void RefreshShellIcons(string? folder = null)
     {
+        if (System.Threading.Volatile.Read(ref _batchDepth) > 0)
+        {
+            if (!string.IsNullOrEmpty(folder)) lock (RefreshLock) PendingFolders.Add(folder);
+            return;
+        }
+        RunShellRefresh(string.IsNullOrEmpty(folder) ? Array.Empty<string>() : new[] { folder });
+    }
+
+    private static void RunShellRefresh(string[] folders)
+    {
         try
         {
-            if (!string.IsNullOrEmpty(folder))
-            {
-                SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, folder, null);
-                // InfoTip / Folder Name / CLSID-only changes: Explorer
-                // caches desktop.ini and UPDATEITEM alone does not make
-                // it re-read the display name. A rename notify with the
-                // same old/new path forces a full re-read.
-                SHChangeNotify(SHCNE_RENAMEFOLDER, SHCNF_PATHW | SHCNF_FLUSH, folder, folder);
-                string? parent = Path.GetDirectoryName(
-                    folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-                if (!string.IsNullOrEmpty(parent))
-                    SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSH, parent, null);
-            }
-            SHChangeNotify(SHCNE_ASSOCCHANGED, 0, null, null);
+            // No SHCNE_ASSOCCHANGED here: it drops every cached icon system
+            // wide and raced with the per-folder update. It stays in
+            // RebuildIconCache (the menu item) only.
+            NotifyFolders(folders);
+            FlushShellFolderCache(); // _WinAPI_ShellFlushSFCache(), once per batch
 
-            // Original: Sleep(500); SHChangeNotify again; Sleep(800)
+            // Original: Sleep(500); SHChangeNotify again (background thread
+            // so the UI does not freeze). Still once per batch, not per folder.
             System.Threading.Tasks.Task.Run(() =>
             {
                 System.Threading.Thread.Sleep(500);
-                try
-                {
-                    // Repeat the item/dir notify too: display-name and
-                    // CLSID changes can lag behind the icon repaint.
-                    if (!string.IsNullOrEmpty(folder))
-                    {
-                        SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, folder, null);
-                        string? parent = Path.GetDirectoryName(
-                            folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-                        if (!string.IsNullOrEmpty(parent))
-                            SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSH, parent, null);
-                    }
-                    SHChangeNotify(SHCNE_ASSOCCHANGED, 0, null, null);
-                }
+                try { NotifyFolders(folders); } catch { }
+                // InfoTip / folder name: Explorer keeps the old display name
+                // in the open view, so refresh the windows (same as F5).
+                try { RefreshExplorerWindows(folders); RefreshDesktopView(); } catch { }
+                System.Threading.Thread.Sleep(1000);
+                try { NotifyFolders(folders); }
                 catch { /* best-effort */ }
+                try { RefreshExplorerWindows(folders); RefreshDesktopView(); } catch { }
             });
         }
         catch { /* shell refresh is best-effort */ }
+    }
+
+    /// <summary>
+    /// Per-folder item notifications. SHCNF_FLUSHNOWAIT: do not block until
+    /// Explorer has processed each one (SHCNF_FLUSH did, one by one).
+    /// Each parent directory is notified once however many children changed.
+    /// </summary>
+    private static void NotifyFolders(IEnumerable<string> folders)
+    {
+        var parents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string folder in folders)
+        {
+            // Blocking FLUSH: we are on a worker thread, and the notification
+            // must be processed AFTER the final ini/attribute write.
+            SHChangeNotify(SHCNE_ATTRIBUTES, SHCNF_PATHW | SHCNF_FLUSH, folder, null);
+            SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, folder, null);
+            // InfoTip / Folder Name / CLSID-only changes: Explorer caches
+            // desktop.ini and UPDATEITEM alone does not make it re-read the
+            // display name. A rename notify with the same old/new path
+            // forces a full re-read.
+            SHChangeNotify(SHCNE_RENAMEFOLDER, SHCNF_PATHW | SHCNF_FLUSH, folder, folder);
+            // The display name / InfoTip come from desktop.ini: tell the shell
+            // that file changed, and that the folder's own listing changed.
+            string ini = Path.Combine(folder, "desktop.ini");
+            if (File.Exists(ini))
+                SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, ini, null);
+            SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSH, folder, null);
+            string? parent = Path.GetDirectoryName(
+                folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (!string.IsNullOrEmpty(parent)) parents.Add(parent);
+        }
+        foreach (string parent in parents)
+            SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSH, parent, null);
+    }
+
+    /// <summary>
+    /// Programmatic F5: refreshes every open Explorer window (or tab) that
+    /// shows a changed folder or its parent, so a new InfoTip / folder name
+    /// is re-read at once. Late-bound COM, STA thread, best-effort.
+    /// </summary>
+    private static void RefreshExplorerWindows(string[] folders)
+    {
+        if (folders.Length == 0) return;
+        var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string f in folders)
+        {
+            string t = f.TrimEnd('\\', '/');
+            targets.Add(t);
+            string? p = Path.GetDirectoryName(t);
+            if (!string.IsNullOrEmpty(p)) targets.Add(p.TrimEnd('\\', '/'));
+        }
+        var th = new System.Threading.Thread(() =>
+        {
+            try
+            {
+                Type? type = Type.GetTypeFromProgID("Shell.Application");
+                if (type == null) return;
+                dynamic shell = Activator.CreateInstance(type)!;
+                dynamic windows = shell.Windows();
+                int n = windows.Count;
+                for (int i = 0; i < n; i++)
+                {
+                    try
+                    {
+                        dynamic w = windows.Item(i);
+                        string url = w.LocationURL;
+                        if (string.IsNullOrEmpty(url)) continue;
+                        string path = new Uri(url).LocalPath.TrimEnd('\\', '/');
+                        if (targets.Contains(path)) w.Refresh();
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        });
+        th.SetApartmentState(System.Threading.ApartmentState.STA);
+        th.IsBackground = true;
+        th.Start();
+        th.Join(3000);
+    }
+
+    // ---- Desktop refresh ----
+    // The desktop is not in Shell.Application.Windows(), so a folder that sits
+    // on the desktop never got the F5. SHELLDLL_DefView understands
+    // WM_COMMAND 0x7103 (FCIDM_SHVIEW_REFRESH): the same command as F5.
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc cb, IntPtr lParam);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hWnd, StringBuilder sb, int max);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam,
+        IntPtr lParam, uint flags, uint timeoutMs, out IntPtr result);
+
+    private static string ClassOf(IntPtr h)
+    {
+        var sb = new StringBuilder(64);
+        GetClassName(h, sb, sb.Capacity);
+        return sb.ToString();
+    }
+
+    private static void RefreshDesktopView()
+    {
+        const uint WM_COMMAND = 0x0111;
+        const uint SMTO_ABORTIFHUNG = 0x0002;
+        var views = new List<IntPtr>();
+        EnumWindows((top, _) =>
+        {
+            string c = ClassOf(top);
+            if (c == "Progman" || c == "WorkerW")
+                EnumChildWindows(top, (child, __) =>
+                {
+                    if (ClassOf(child) == "SHELLDLL_DefView") views.Add(child);
+                    return true;
+                }, IntPtr.Zero);
+            return true;
+        }, IntPtr.Zero);
+        foreach (IntPtr v in views)
+            SendMessageTimeout(v, WM_COMMAND, (IntPtr)0x7103, IntPtr.Zero,
+                SMTO_ABORTIFHUNG, 1500, out _);
     }
 
     // ---- SHGetSetFolderCustomSettings (the WinAPI the original calls) ----
@@ -121,6 +269,49 @@ internal static class NativeMethods
         }
         catch { /* desktop.ini already written; refresh below still runs */ }
         finally { Marshal.FreeHGlobal(iconPtr); }
+    }
+
+    /// <summary>Set the folder CLSID through the shell (FCSM_CLSID).</summary>
+    public static void SetFolderCustomClsid(string folder, string clsid)
+    {
+        if (!Guid.TryParse(clsid, out Guid guid)) return;
+        IntPtr guidPtr = Marshal.AllocHGlobal(16);
+        try
+        {
+            Marshal.Copy(guid.ToByteArray(), 0, guidPtr, 16);
+            var fcs = new ShFolderCustomSettings
+            {
+                dwSize = (uint)Marshal.SizeOf<ShFolderCustomSettings>(),
+                dwMask = FCSM_CLSID,
+                pclsid = guidPtr,
+            };
+            SHGetSetFolderCustomSettings(ref fcs, folder, FCS_FORCEWRITE);
+        }
+        catch { /* ini is written afterwards; refresh still runs */ }
+        finally { Marshal.FreeHGlobal(guidPtr); }
+    }
+
+    /// <summary>
+    /// Tell the shell the folder's InfoTip changed (FCS_FORCEWRITE + FCSM_INFOTIP).
+    /// This is what makes the shell itself send its own item-changed
+    /// notification, the same path that made CLSID changes appear at once.
+    /// An empty tip is fine: the caller rewrites desktop.ini afterwards.
+    /// </summary>
+    public static void SetFolderCustomInfoTip(string folder, string infoTip)
+    {
+        IntPtr tip = Marshal.StringToHGlobalUni(infoTip ?? "");
+        try
+        {
+            var fcs = new ShFolderCustomSettings
+            {
+                dwSize = (uint)Marshal.SizeOf<ShFolderCustomSettings>(),
+                dwMask = FCSM_INFOTIP,
+                pszInfoTip = tip,
+            };
+            SHGetSetFolderCustomSettings(ref fcs, folder, FCS_FORCEWRITE);
+        }
+        catch { /* ini is written afterwards; refresh still runs */ }
+        finally { Marshal.FreeHGlobal(tip); }
     }
 
     /// <summary>

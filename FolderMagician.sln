@@ -4,6 +4,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FolderMagician", "FolderMagician\FolderMagician.csproj", "{B4D3E118-B4D7-4164-948B-8DC391C74A7F}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FolderMagician.Tests", "FolderMagician.Tests\FolderMagician.Tests.csproj", "{62C2278B-899E-48F4-B5A3-5C193BC70DA8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -14,5 +16,9 @@ Global
 		{B4D3E118-B4D7-4164-948B-8DC391C74A7F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B4D3E118-B4D7-4164-948B-8DC391C74A7F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B4D3E118-B4D7-4164-948B-8DC391C74A7F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{62C2278B-899E-48F4-B5A3-5C193BC70DA8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{62C2278B-899E-48F4-B5A3-5C193BC70DA8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{62C2278B-899E-48F4-B5A3-5C193BC70DA8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{62C2278B-899E-48F4-B5A3-5C193BC70DA8}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

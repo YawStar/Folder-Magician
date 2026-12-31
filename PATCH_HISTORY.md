@@ -1,6 +1,84 @@
 # YawStar Folder Magician Patch History
 
 Versioning: the app version is set in `FolderMagician/AppInfo.cs` and must match `FolderMagician.csproj`, `installer.iss` and `app.manifest` (make-release.ps1 checks this). Patches are delivered as `YawStar Folder Magician_Patch-XX.zip`, newest first.
+- Patch 210: Add / Clear all capsule has a clear full-height divider and highlights the hovered side with an accent fill and outline.
+- Patch 209: drawn cleaning-brush icon (lucide brush-cleaning) on the Clear all button.
+- Patch 208: the '+' on the Add button is now a drawn icon (lucide plus) instead of a text character.
+- Patch 207: Folders list polish - two-line empty drop zone with accent hover, click / Enter to browse, 'Release to add' highlight while dragging folders; the remove (x) button shows only on the hovered or selected row.
+- Patch 206: UI polish - mode buttons show captions; Custom panel matches Preview height; Restore Default aligned with the right column; checkbox renamed to 'Hide Message' (with tooltip); even 6px gaps between Menu / Apply / Close; Light mode white cards and flatter buttons; short folder names no longer trimmed in the list; Apply shows the folder count; softer dark-theme borders.
+- Patch 204: Repair / Cleanup Folder now follows 'Apply to All Subfolders' like Apply does (the folders directly inside the selection are cleaned too: leftover YSFolderIcon files and *.yawstar.bak), skips a folder it cannot access instead of stopping, and reports files and folders counted.
+- Patch 203: Folder Name / InfoTip now go through the same path that made CLSID instant: desktop.ini is written first, then the shell is called (icon, CLSID and now always InfoTip via SHGetSetFolderCustomSettings, so the shell sends its own change notification), then desktop.ini is written again last because the shell drops LocalizedResourceName. A custom Folder Name also sets the System folder attribute (cleared again on Restore / when the name is removed).
+- Patch 202: Folder Name / InfoTip on the DESKTOP: the desktop is not in Shell.Application.Windows(), so Patch 201 never refreshed it. Apply now sends the refresh command (WM_COMMAND 0x7103, same as F5) to the desktop's SHELLDLL_DefView, and also notifies the folder's desktop.ini file and the folder's own listing.
+- Patch 201: InfoTip / Folder Name changes now show at once: after the shell notifications, every open Explorer window or tab showing the changed folder or its parent is refreshed (programmatic F5 through Shell.Application, run twice, 0.5 s and 1.5 s after Apply), and the parent SHCNE_UPDATEDIR is now blocking (SHCNF_FLUSH).
+- Patch 200: Bug fixes from the Explorer video - (1) CLSID Apply no longer shows a blank Preview: the preview is read back with its icon index instead of loading imageres.dll at index 0; (2) folder attributes (ReadOnly, plus System for a CLSID) are set BEFORE the shell/ini writes, and CLSID is also sent through SHGetSetFolderCustomSettings (FCSM_CLSID); (3) the previous YSFolderIcon file is kept until the next Apply, so Explorer re-reading the old ini no longer falls back to the yellow default folder; (4) the final ini also carries IconFile/IconIndex so it does not contradict what the shell wrote a moment earlier; (5) Apply no longer sends SHCNE_ASSOCCHANGED (system-wide icon cache drop that raced with the per-folder update; still used by Rebuild shell icon cache), and per-folder notifications are blocking SHCNF_FLUSH plus SHCNE_ATTRIBUTES after the final write; (6) a CLSID's registry icon is only used when the ini has no icon of its own, and is never written back into IconResource when the CLSID is cleared; (7) Restore also clears the System flag added for a CLSID; (8) Apply to several folders now reports how many failed instead of always saying success.
+- Patch 199: CLSID wins over a stale IconResource when reading desktop.ini, and CLSID Apply no longer keeps the old icon resource, so Preview matches the folder.
+- Patch 198: CLSID Apply keeps the preview and re-notifies Explorer so the folder updates without manual refresh.
+- Patch 197: choosing a CLSID preset updates the preview immediately.
+- Patch 196: removed the Internet Explorer CLSID preset (retired in Windows 11, no longer changes the folder).
+- Patch 195: folder-list restore fixes - a cleared list stays cleared and removing the last-added folder no longer loses the rest on relaunch; portable mode keeps the whole list; a failed auto-restart keeps the app open with a warning; About/chooser/editor dialogs stay above an Always-on-Top main window.
+- Patch 194: the whole folder list is remembered and restored on launch (missing folders skipped).
+- Patch 193: Check for Updates on Startup now actually checks and notifies when a newer version exists.
+- Patch 192: more Myanmar UI strings (Add, Choose, Close, Don't show message).
+- Patch 191: message boxes stay above an Always-on-Top main window.
+- Patch 190: Light/Dark Mode and Myanmar UI changes restart the app automatically.
+- Patch 189: Menu > Always on Top toggle, remembered in the registry.
+- Patch 188: subfolders with desktop.ini are included even when hidden+system, so Restore reaches them.
+- Patch 187: fixed Patch 186 - Restore Default now really covers subfolders when "Apply to All Subfolders" is checked (Patch 186 had duplicated the expansion inside Apply, so Apply also reached grandchildren and Restore was unchanged); Restore also runs when only a subfolder has desktop.ini.
+- Patch 186: Restore Default also covers subfolders when "Apply to All Subfolders" is checked.
+- Patch 185: "Apply to All Subfolders" check is remembered in the registry (ApplyToSubfolders).
+- Patch 184: "Apply to All Subfolders" is now a check item in the Menu; it no longer applies by itself - when checked, Apply changes the selected folder(s) AND the folders directly inside them.
+- Patch 183: Folders list rows show each folder's own (desktop.ini) icon instead of the generic yellow folder; reloaded after Apply / Restore.
+- Patch 182: Folders card 20px taller, list shows five rows.
+- Patch 181: performance - shell is notified once per Apply/Restore batch instead of per folder (SHCNE_ASSOCCHANGED x2 + SHCNF_FLUSH waits per folder were the bottleneck); FLUSHNOWAIT; parent folders notified once.
+- Patch 180: fixed cyan specks around button corners (face is cleared with the parent colour before painting; borders are now centred on the pixel grid so right/bottom edges are no longer blurred); softer grey borders like the old look.
+- Patch 179: big title banner hidden (MainForm.ShowBanner = false); window 45px shorter. Set true to restore.
+- Patch 178: capsule corners reduced (CapsuleBar.CornerRadius = 6).
+- Patch 177: "+ Add" and "Clear all" are one capsule (CapsuleBar): fully rounded body, divider, per-segment hover/pressed/disabled, keyboard; right-click or Down on "+ Add" opens the extra Add menu (replaces the chevron split button).
+- Patch 176: "+ Add | ⌄" split button (SplitButton): left = Add Folder, chevron / Down key = menu (Add Folder, Add All Subfolders of a Folder, Paste Folder Path).
+- Patch 175: + Add Folder and Clear all sit side by side in the Folders header; the list uses the full card width.
+- Patch 174: Folders list shows four rows (window 40px taller, lower controls shifted); empty list is a drop-zone (arrow glyph + "Choose folders or drop them here").
+- Patch 173: readable hint text in empty text boxes (HintTextBox).
+- Patch 172: UI/UX polish (no behaviour change): buttons get keyboard focus ring, clear disabled look, pressed feel, accent Primary style (Apply / OK) and ellipsis instead of clipped text; icon tiles are real controls with hover + accent selected ring + Tab/arrow/Space support; Folders card is rounded with dashed drop-highlight while dragging folders and a red flash when Apply/Restore has no folder (the old flash hit a hidden box); Folders list rewritten (folder glyph, bold name, muted path, hover ✕, empty-state hint, scroll indicator, tooltip, Delete key, theme-aware) with a folder count and Clear all; placeholders in the text boxes; Menu shows check marks for Burmese UI / Updates / Light Mode and the Ctrl+Z hint; Ctrl+O = Add Folder; MsgBox supports Enter / Esc; Custom Color sliders say which value is 'original'; Templates dialog highlights Browse, then OK.
+- Patch 171: Folders list rows are cards (folder icon, name, path, ✕ click to remove).
+- Patch 170: Folders area is a Folderico-style panel (no group box), + Add Folder top-right inside.
+- Patch 169: Folders list replaces InputBox (Add appends, drag-drop appends, ✕ double-click remove, list always visible); Custom Icon/Image Browse accepts both.
+- Patch 168: Folders list always visible.
+- Patch 167: batch list fits inside Folders group.
+- Patch 166: Folder Location renamed Folders, Browse renamed + Add (Folderico-style).
+- Patch 165: batch remove syncs Folder Location and button state.
+- Patch 164: batch list moved to Folder Location area.
+- Patch 163: batch list position fix.
+- Patch 162: batch folder list box, double-click to remove a folder.
+- Patch 161: Apply/Restore disabled until a folder is selected.
+- Patch 160: batch folder list shown in Folder Location tooltip.
+- Patch 159: Custom Icon/Image merged into one group (compact UI).
+- Patch 158: old .yawstar.bak icon backups deleted before new backup, so only last change is kept.
+- Patch 157: Repair/Cleanup also deletes .yawstar.bak backup files.
+- Patch 156: Restore deletes desktop.ini recreated by shell clear (found by test).
+- Patch 155: restore test asserts IconResource gone (ini may remain).
+- Patch 154: test cleanup clears ReadOnly before deleting temp folder.
+- Patch 153: test project added to .sln and CI test step.
+- Patch 152: test project PlatformTarget x86 to match app.
+- Patch 151: fix test build CS0103 (ImplicitUsings enable in test project).
+- Patch 150: xUnit test project FolderMagician.Tests (DesktopIniService restore test, InternalsVisibleTo).
+- Patch 149: Accessibility - Apply AccessibleName/TabIndex, Ctrl+Enter Apply, Ctrl+Z Undo.
+- Patch 148: Burmese UI toggle in Menu (Strings.T, saved, applies on restart; Apply/Restore translated first).
+- Patch 147: Portable mode (portable.txt beside exe -> settings.ini instead of registry); WinGet manifest added.
+- Patch 146: update dialog shows ReleaseInfo.notes; Menu opt-in "Check for Updates on Startup".
+- Patch 145: Repair/Cleanup works on all batch folders, case-insensitive icon check, restores desktop.ini hidden/system + folder ReadOnly.
+- Patch 144: Menu > Repair / Cleanup Folder removes leftover YSFolderIcon_* not referenced by desktop.ini.
+- Patch 143: WebP/HEIC/HEIF accepted in image pickers and drag-drop (decode via installed Windows codec).
+- Patch 142: batch Undo really undoes every folder (Count instead of short-circuit Any).
+- Patch 141: Undo works in batch mode (all selected folders).
+- Patch 140: Restore Default restores all batch-selected folders; batch selection kept after Apply.
+- Patch 139: multi-folder selection shown as "N folders selected" in Folder Location.
+- Patch 138: batch list cleared on single-folder load and after Apply; one failing folder no longer stops the batch.
+- Patch 137: Batch - drag-drop multiple folders and Apply changes all; Menu > Apply to All Subfolders.
+- Patch 136: Undo calls SHGetSetFolderCustomSettings (FCS) like Apply so Explorer repaints immediately.
+- Patch 135: Undo deletes the current icon and bumps folder timestamp so Explorer repaints.
+- Patch 134: Undo also backs up/restores the installed YSFolderIcon files, so the previous icon actually comes back.
+- Patch 133: fix CS7036 Done() message argument.
+- Patch 132: Menu > Undo Last Apply (restores desktop.ini.yawstar.bak).
 - Patch 131: fix shell build error C2065 (verb_ not a member).
 - Patch 130: shell DLL built with /MT (no VC++ Runtime needed), multi-select folders all processed, GetCanonicalName unique per command.
 - Patch 129: Menu opens directly above the Menu button (actual preferred height instead of fixed 270).

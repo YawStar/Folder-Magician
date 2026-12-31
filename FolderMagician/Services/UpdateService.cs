@@ -29,7 +29,7 @@ internal static class UpdateService
     private const string SetupUrlPrefix =
         "https://github.com/YawStar/Folder-Magician/releases/download/";
 
-    public sealed record UpdateInfo(Version Latest, string Tag, string? SetupUrl, string? Sha256);
+    public sealed record UpdateInfo(Version Latest, string Tag, string? SetupUrl, string? Sha256, string? Notes = null);
 
     public static async Task<UpdateInfo?> CheckAsync()
     {
@@ -50,7 +50,8 @@ internal static class UpdateService
 
         string? sha256 = root.TryGetProperty("sha256", out var hash)
             ? hash.GetString()?.Trim().ToLowerInvariant() : null;
-        return new UpdateInfo(latest, "v" + version.TrimStart('v', 'V'), setupUrl, sha256);
+        string? notes = root.TryGetProperty("notes", out var n) ? n.GetString() : null;
+        return new UpdateInfo(latest, "v" + version.TrimStart('v', 'V'), setupUrl, sha256, notes);
     }
 
     public static bool IsNewer(UpdateInfo info) =>
