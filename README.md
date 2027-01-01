@@ -1,3 +1,5 @@
+<div id="top"></div>
+
 <div align="center">
 <img src=".github/images/app_icon.png" width="80" height="80" alt="YawStar Folder Magician">
 
